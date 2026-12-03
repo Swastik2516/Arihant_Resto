@@ -1,0 +1,64 @@
+import { Schema, model, Document } from 'mongoose';
+
+export type GstStatus = 'UNCONFIRMED' | 'REGISTERED' | 'NOT_REGISTERED';
+export type TaxMode   = 'INCLUSIVE' | 'EXCLUSIVE';
+
+export interface IRestaurantSettings extends Document {
+  restaurantName: string;
+  logoUrl: string;
+  tagline?: string;
+  address?: string;
+  phone1?: string;
+  phone2?: string;
+  email?: string;
+  gstStatus: GstStatus;
+  gstin?: string;
+  gstRatePercent: number;
+  taxMode: TaxMode;
+  isInterStateDefault: boolean;
+  parcelChargePerItem: number;   // paise
+  parcelChargeEnabled: boolean;
+  upiId?: string;
+  upiMerchantName?: string;
+  invoicePrefix: string;
+  invoiceFooter: string;
+  currency: string;
+  timezone: string;
+  paperSize: string;
+  sections: string[];
+  openingTime?: string;
+  closingTime?: string;
+  updatedAt: Date;
+}
+
+const SettingsSchema = new Schema<IRestaurantSettings>(
+  {
+    restaurantName:      { type: String, default: 'ARIHANT RESTO' },
+    logoUrl:             { type: String, default: '/arihant-logo.png' },
+    tagline:             { type: String, default: '' },
+    address:             { type: String, default: '' },
+    phone1:              { type: String, default: '' },
+    phone2:              { type: String, default: '' },
+    email:               { type: String, default: '' },
+    gstStatus:           { type: String, enum: ['UNCONFIRMED', 'REGISTERED', 'NOT_REGISTERED'], default: 'UNCONFIRMED' },
+    gstin:               { type: String, default: '' },
+    gstRatePercent:      { type: Number, default: 0, min: 0, max: 28 },
+    taxMode:             { type: String, enum: ['INCLUSIVE', 'EXCLUSIVE'], default: 'INCLUSIVE' },
+    isInterStateDefault: { type: Boolean, default: false },
+    parcelChargePerItem: { type: Number, default: 0, min: 0 },
+    parcelChargeEnabled: { type: Boolean, default: false },
+    upiId:               { type: String, default: '' },
+    upiMerchantName:     { type: String, default: '' },
+    invoicePrefix:       { type: String, default: 'AR' },
+    invoiceFooter:       { type: String, default: 'Thank you for dining with us!' },
+    currency:            { type: String, default: 'INR' },
+    timezone:            { type: String, default: 'Asia/Kolkata' },
+    paperSize:           { type: String, default: 'A4' },
+    sections:            { type: [String], default: ['Ground Floor'] },
+    openingTime:         { type: String, default: '' },
+    closingTime:         { type: String, default: '' },
+  },
+  { timestamps: true }
+);
+
+export const RestaurantSettings = model<IRestaurantSettings>('RestaurantSettings', SettingsSchema);

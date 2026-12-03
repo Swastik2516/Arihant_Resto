@@ -1,0 +1,12 @@
+'use client';
+import { useEffect,useState } from 'react';
+import { apiGet,apiPost } from '@/lib/api';
+interface Cat {_id:string;name:string};interface Expense{_id:string;title:string;amountPaise:number;date:string;isCancelled:boolean}
+export default function ExpensesPage(){
+ const [cats,setCats]=useState<Cat[]>([]);const [items,setItems]=useState<Expense[]>([]);
+ const [form,setForm]=useState({title:'',categoryId:'',amountRupees:'',date:new Date().toISOString().slice(0,10),paymentMethod:'CASH'});
+ async function load(){setCats(await apiGet<Cat[]>('/api/expenses/categories'));const data=await apiGet<Expense[]>('/api/expenses?limit=100');setItems(data)}
+ useEffect(()=>{load().catch(()=>{})},[]);
+ async function add(){await apiPost('/api/expenses',{...form,categoryId:form.categoryId,amountPaise:Math.round(Number(form.amountRupees)*100)});setForm({...form,title:'',amountRupees:''});await load()}
+ return <div className="space-y-4"><h1 className="text-xl font-bold text-[#53351E]">Expenses</h1><div className="grid md:grid-cols-[1fr_300px] gap-4"><div className="space-y-2">{items.map(e=><div key={e._id} className="p-3 rounded-xl border bg-white flex justify-between"><div><b>{e.title}</b><p className="text-xs opacity-60">{new Date(e.date).toLocaleDateString('en-IN')}</p></div><b>₹{(e.amountPaise/100).toFixed(2)}</b></div>)}</div><div className="rounded-xl border bg-white p-4 space-y-2"><input value={form.title} onChange={e=>setForm({...form,title:e.target.value})} className="w-full border p-2 rounded" placeholder="Expense title"/><select value={form.categoryId} onChange={e=>setForm({...form,categoryId:e.target.value})} className="w-full border p-2 rounded"><option value="">Category</option>{cats.map(c=><option key={c._id} value={c._id}>{c.name}</option>)}</select><input type="number" value={form.amountRupees} onChange={e=>setForm({...form,amountRupees:e.target.value})} className="w-full border p-2 rounded" placeholder="Amount in ₹"/><input type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})} className="w-full border p-2 rounded"/><select value={form.paymentMethod} onChange={e=>setForm({...form,paymentMethod:e.target.value})} className="w-full border p-2 rounded"><option>CASH</option><option>UPI</option><option>CARD</option><option>OTHER</option></select><button onClick={add} className="w-full p-2 rounded bg-[#53351E] text-white">Add expense</button></div></div></div>
+}

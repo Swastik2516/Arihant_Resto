@@ -1,0 +1,360 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Minus, Plus, Search, Trash2 } from 'lucide-react';
+import { apiGet, apiPost } from '@/lib/api';
+
+interface Category { _id: string; name: string }
+interface FoodItem {
+  _id: string;
+  name: string;
+  itemCode: string;
+  pricePaise: number;
+  halfPricePaise?: number;
+  variants?: { name: string; pricePaise: number }[];
+  category?: { _id: string; name: string } | string;
+}
+interface OrderItem {
+  _id: string;
+  name: string;
+  itemCode: string;
+  variant: string;
+  unitPricePaise: number;
+  quantity: number;
+  totalPaise: number;
+}
+interface ExistingOrder {
+  _id: string;
+  orderNumber: string;
+  orderType: 'DINE_IN' | 'PARCEL' | 'PARTY';
+  tableId?: string;
+  tableNumber?: number;
+  items: OrderItem[];
+  subtotalPaise: number;
+  discountPaise: number;
+  discountType: 'PERCENT' | 'FIXED';
+  discountValue: number;
+  parcelChargePaise: number;
+  taxPaise: number;
+  grandTotalPaise: number;
+  status: string;
+}
+interface Table { _id: string; tableNumber: number; tableName: string; status: string }
+interface CartItem extends FoodItem { variant: string; quantity: number }
+
+const money = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const getUnitPrice = (item: FoodItem, variantName: string) =>
+  item.variants?.find(variant => variant.name.toLocaleLowerCase() === variantName.toLocaleLowerCase())?.pricePaise ??
+  (variantName === 'HALF' && item.halfPricePaise != null ? item.halfPricePaise : item.pricePaise);
+
+export default function NewOrderPage() {
+  const router = useRouter();
+  const [items, setItems] = useState<FoodItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [tables, setTables] = useState<Table[]>([]);
+  const [orderType, setOrderType] = useState<'DINE_IN' | 'PARCEL' | 'PARTY'>('DINE_IN');
+  const [discountType, setDiscountType] = useState<'PERCENT' | 'FIXED'>('FIXED');
+  const [discountValue, setDiscountValue] = useState('0');
+  const [tableId, setTableId] = useState('');
+  const [currentOrder, setCurrentOrder] = useState<ExistingOrder | null>(null);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [search, setSearch] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const requestedType = params.get('type');
+        const requestedOrderId = params.get('orderId');
+        const requestedTableId = params.get('tableId');
+        const [menu, categoryList, tableList] = await Promise.all([
+          apiGet<FoodItem[]>('/api/menu/items?limit=500'),
+          apiGet<Category[]>('/api/menu/categories'),
+          apiGet<Table[]>('/api/tables'),
+        ]);
+        if (!active) return;
+        setItems(menu);
+        setCategories(categoryList);
+        setTables(tableList.filter(table => table.status === 'AVAILABLE' || table._id === requestedTableId));
+        if (requestedType === 'PARCEL' || requestedType === 'PARTY') setOrderType(requestedType);
+        if (requestedTableId) setTableId(requestedTableId);
+        if (requestedOrderId) {
+          const order = await apiGet<ExistingOrder>(`/api/orders/${encodeURIComponent(requestedOrderId)}`);
+          if (!active) return;
+          setCurrentOrder(order);
+          setOrderType(order.orderType);
+          setTableId(order.tableId || '');
+          setDiscountType(order.discountType ?? 'FIXED');
+          setDiscountValue(order.discountType === 'PERCENT'
+            ? String(order.discountValue ?? 0)
+            : ((order.discountValue ?? 0) / 100).toFixed(2));
+        }
+      } catch (e) {
+        if (active) setMessage(e instanceof Error ? e.message : 'Unable to load ordering data');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => { active = false; };
+  }, []);
+
+  const visibleItems = useMemo(() => items.filter(item => {
+    const categoryMatches = !categoryId || (typeof item.category === 'object' && item.category?._id === categoryId);
+    const query = search.trim().toLocaleLowerCase();
+    const searchMatches = !query || item.name.toLocaleLowerCase().includes(query) || item.itemCode.toLocaleLowerCase().includes(query);
+    return categoryMatches && searchMatches;
+  }), [items, categoryId, search]);
+
+  function addToCart(item: FoodItem, variant = 'FULL') {
+    setCart(current => {
+      const existing = current.find(row => row._id === item._id && row.variant === variant);
+      return existing
+        ? current.map(row => row === existing ? { ...row, quantity: row.quantity + 1 } : row)
+        : [...current, { ...item, variant, quantity: 1 }];
+    });
+  }
+
+  const additionsSubtotal = cart.reduce((total, item) => {
+    return total + getUnitPrice(item, item.variant) * item.quantity;
+  }, 0);
+  const orderSubtotal = (currentOrder?.subtotalPaise ?? 0) + additionsSubtotal;
+  const discountApiValue = discountType === 'FIXED'
+    ? Math.round((Number(discountValue) || 0) * 100)
+    : Number(discountValue) || 0;
+  const estimatedDiscountPaise = Math.min(
+    orderSubtotal,
+    discountType === 'FIXED'
+      ? discountApiValue
+      : Math.round(orderSubtotal * Math.min(100, Math.max(0, discountApiValue)) / 100)
+  );
+  const hasUnsavedOrderChanges = !currentOrder ||
+    cart.length > 0 ||
+    currentOrder.discountType !== discountType ||
+    currentOrder.discountValue !== discountApiValue;
+
+  async function saveOrder(sendToKitchen = false) {
+    if (!currentOrder && orderType === 'DINE_IN' && !tableId) {
+      setMessage('Select an available table for a dine-in order.');
+      return;
+    }
+    if (!cart.length && !currentOrder) {
+      setMessage('Add at least one food item.');
+      return;
+    }
+
+    setMessage('');
+    try {
+      let order = currentOrder;
+      const selectedItems = cart.map(item => ({
+        foodItemId: item._id,
+        variant: item.variant,
+        quantity: item.quantity,
+      }));
+
+      if (order) {
+        order = await apiPost<ExistingOrder>(`/api/orders/${order._id}/items`, {
+          items: selectedItems,
+          discountType,
+          discountValue: discountApiValue,
+        });
+        setCurrentOrder(order);
+      } else {
+        order = await apiPost<ExistingOrder>('/api/orders', {
+          orderType,
+          tableId: orderType === 'DINE_IN' ? tableId : undefined,
+          discountType,
+          discountValue: discountApiValue,
+          items: selectedItems,
+        });
+        setCurrentOrder(order);
+      }
+
+      if (sendToKitchen && order) {
+        await apiPost(`/api/orders/${order._id}/kot`, {});
+        order = await apiGet<ExistingOrder>(`/api/orders/${order._id}`);
+        setCurrentOrder(order);
+      }
+      setCart([]);
+      setMessage(sendToKitchen ? `${order.orderNumber} sent to kitchen.` : `${order.orderNumber} saved.`);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Unable to save order');
+    }
+  }
+
+  async function generateBill() {
+    if (!currentOrder || cart.length) {
+      setMessage('Save the current order and any additional items before generating the bill.');
+      return;
+    }
+    try {
+      const bill = await apiPost<{ invoiceNumber: string }>('/api/bills', { orderId: currentOrder._id });
+      router.push(`/dashboard/billing?invoice=${encodeURIComponent(bill.invoiceNumber)}`);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Unable to generate bill');
+    }
+  }
+
+  if (loading) return <p className="py-8 text-center text-sm text-brand-muted">Loading menu…</p>;
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-xl font-bold text-brand-ink">{currentOrder ? `Order ${currentOrder.orderNumber}` : 'New Order'}</h2>
+        <p className="mt-1 text-sm text-brand-muted">
+          {currentOrder ? `Add items to this ${currentOrder.orderType.replace('_', ' ').toLowerCase()} order.` : 'Select menu items to start a restaurant order.'}
+        </p>
+      </div>
+      {message && <p role="status" className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-brand-ink">{message}</p>}
+
+      <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <section className="min-w-0 space-y-4">
+          {!currentOrder && (
+            <div className="flex flex-wrap gap-2">
+              {([
+                ['DINE_IN', 'Dine-in'],
+                ['PARCEL', 'Parcel / Takeaway'],
+                ['PARTY', 'Party / Bulk'],
+              ] as const).map(([type, label]) => (
+                <button key={type} type="button" onClick={() => setOrderType(type)} className={`min-h-10 rounded-lg border px-4 py-2 text-sm font-medium transition ${orderType === type ? 'border-brand-gold bg-brand-gold text-white' : 'border-slate-200 bg-white text-brand-ink hover:border-brand-gold'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {orderType === 'DINE_IN' && !currentOrder && (
+            <label className="block text-sm font-medium text-slate-700">
+              Select table
+              <select value={tableId} onChange={event => setTableId(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-brand-ink outline-none focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/20">
+                <option value="">Choose an available table</option>
+                {tables.map(table => <option key={table._id} value={table._id}>T{String(table.tableNumber).padStart(2, '0')} — {table.tableName}</option>)}
+              </select>
+            </label>
+          )}
+
+          <label className="relative block">
+            <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" />
+            <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search food by name or code" className="w-full rounded-lg border border-slate-300 bg-white py-3 pl-10 pr-3 text-sm text-brand-ink outline-none focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/20" />
+          </label>
+
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            <button type="button" onClick={() => setCategoryId('')} className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${!categoryId ? 'border-brand-gold bg-brand-gold text-white' : 'border-slate-200 bg-white text-brand-ink'}`}>All categories</button>
+            {categories.filter(category => category._id).map(category => (
+              <button key={category._id} type="button" onClick={() => setCategoryId(category._id)} className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${categoryId === category._id ? 'border-brand-gold bg-brand-gold text-white' : 'border-slate-200 bg-white text-brand-ink'}`}>
+                {category.name}
+              </button>
+            ))}
+          </div>
+
+          {visibleItems.length ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+              {visibleItems.map(item => (
+                <article key={item._id} className="flex min-h-32 flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <div>
+                    <h3 className="font-semibold text-brand-ink">{item.name}</h3>
+                    <p className="mt-1 text-xs text-brand-muted">{item.itemCode}</p>
+                    <p className="mt-2 text-sm font-medium text-brand-gold">
+                      {item.variants?.length
+                        ? item.variants.map(variant => `${variant.name} ${money(variant.pricePaise)}`).join(' · ')
+                        : item.halfPricePaise != null
+                        ? `Half ${money(item.halfPricePaise)} · Full ${money(item.pricePaise)}`
+                        : money(item.pricePaise)}
+                    </p>
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    {item.variants?.length ? item.variants.map(variant => (
+                      <button key={variant.name} type="button" onClick={() => addToCart(item, variant.name)} className="min-h-10 flex-1 rounded-lg bg-brand-gold px-3 py-2 text-sm font-semibold text-white hover:bg-[#805A19]">
+                        Add {variant.name}
+                      </button>
+                    )) : (
+                      <button type="button" onClick={() => addToCart(item)} className="min-h-10 flex-1 rounded-lg bg-brand-gold px-3 py-2 text-sm font-semibold text-white hover:bg-[#805A19]">
+                        Add full
+                      </button>
+                    )}
+                    {!item.variants?.length && item.halfPricePaise != null && (
+                      <button type="button" onClick={() => addToCart(item, 'HALF')} className="min-h-10 rounded-lg border border-brand-gold px-3 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-cream">
+                        Add half
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-brand-muted">No food items match this search.</p>
+          )}
+        </section>
+
+        <aside className="h-fit rounded-xl border border-slate-200 bg-white p-4 shadow-sm xl:sticky xl:top-4">
+          <h3 className="font-semibold text-brand-ink">Current order</h3>
+          {currentOrder && (
+            <div className="mt-3 rounded-lg bg-brand-cream p-3 text-sm">
+              <p className="font-medium">{currentOrder.orderNumber} · {currentOrder.status}</p>
+              {currentOrder.tableNumber && <p className="mt-1 text-brand-muted">Table T{String(currentOrder.tableNumber).padStart(2, '0')}</p>}
+              <div className="mt-2 space-y-1">
+                {currentOrder.items.map(item => <p key={item._id} className="flex justify-between gap-2 text-xs"><span>{item.name} × {item.quantity}</span><span>{money(item.totalPaise)}</span></p>)}
+              </div>
+              <p className="mt-2 flex justify-between border-t border-slate-200 pt-2 font-semibold"><span>Current total</span><span>{money(currentOrder.grandTotalPaise)}</span></p>
+            </div>
+          )}
+
+          <div className="mt-3 divide-y divide-slate-100">
+            {cart.map(item => {
+              const unitPrice = getUnitPrice(item, item.variant);
+              return (
+                <div key={`${item._id}-${item.variant}`} className="flex items-center gap-2 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-brand-ink">{item.name}</p>
+                    <p className="text-xs text-brand-muted">{item.variant} · {money(unitPrice)}</p>
+                  </div>
+                  <button type="button" aria-label={`Decrease ${item.name}`} onClick={() => setCart(rows => rows.flatMap(row => row === item ? (row.quantity > 1 ? [{ ...row, quantity: row.quantity - 1 }] : []) : [row]))} className="rounded p-1.5 text-slate-600 hover:bg-slate-100"><Minus className="h-4 w-4" /></button>
+                  <span className="w-5 text-center text-sm">{item.quantity}</span>
+                  <button type="button" aria-label={`Increase ${item.name}`} onClick={() => setCart(rows => rows.map(row => row === item ? { ...row, quantity: row.quantity + 1 } : row))} className="rounded p-1.5 text-slate-600 hover:bg-slate-100"><Plus className="h-4 w-4" /></button>
+                  <button type="button" aria-label={`Remove ${item.name}`} onClick={() => setCart(rows => rows.filter(row => row !== item))} className="rounded p-1.5 text-brand-error hover:bg-red-50"><Trash2 className="h-4 w-4" /></button>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-3 border-t border-slate-200 pt-3">
+            <label className="mb-3 block text-sm font-medium text-brand-ink">Discount
+              <div className="mt-1 grid grid-cols-[minmax(0,1fr)_120px] gap-2">
+                <select value={discountType} onChange={event => {
+                  setDiscountType(event.target.value as 'FIXED' | 'PERCENT');
+                  setDiscountValue('0');
+                }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="FIXED">Fixed amount (₹)</option>
+                  <option value="PERCENT">Percentage (%)</option>
+                </select>
+                <input aria-label="Discount value" type="number" min="0" max={discountType === 'PERCENT' ? 100 : undefined} step={discountType === 'PERCENT' ? '0.1' : '0.01'} value={discountValue} onChange={event => setDiscountValue(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+            </label>
+            <p className="flex justify-between text-sm text-brand-muted"><span>Subtotal</span><span>{money(orderSubtotal)}</span></p>
+            <p className="mt-1 flex justify-between text-sm text-brand-muted"><span>Discount</span><span>-{money(hasUnsavedOrderChanges ? estimatedDiscountPaise : currentOrder.discountPaise)}</span></p>
+            <p className="mt-1 flex justify-between text-sm text-brand-muted"><span>Parcel charge</span><span>{hasUnsavedOrderChanges ? 'Calculated by server' : money(currentOrder.parcelChargePaise)}</span></p>
+            <p className="mt-1 flex justify-between text-sm text-brand-muted"><span>Applicable tax</span><span>{hasUnsavedOrderChanges ? 'Calculated by server' : money(currentOrder.taxPaise)}</span></p>
+            <p className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-lg font-bold text-brand-ink"><span>Grand total</span><span>{hasUnsavedOrderChanges ? 'Save to calculate' : money(currentOrder.grandTotalPaise)}</span></p>
+            <p className="mt-1 text-xs text-brand-muted">Taxes and any enabled parcel charge are calculated by the server. Inclusive GST is not added twice.</p>
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+            <button type="button" onClick={() => void saveOrder(false)} className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-brand-ink hover:bg-slate-50">
+              {currentOrder ? (cart.length ? 'Add items' : 'Save order changes') : 'Save order'}
+            </button>
+            <button type="button" onClick={() => void saveOrder(true)} className="min-h-11 rounded-lg bg-brand-gold px-3 py-2 text-sm font-semibold text-white hover:bg-[#805A19]">
+              {currentOrder ? 'Add & send KOT' : 'Send to kitchen'}
+            </button>
+            <button type="button" disabled={!currentOrder || cart.length > 0} onClick={() => void generateBill()} className="min-h-11 rounded-lg bg-brand-ink px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2 xl:col-span-1 2xl:col-span-2">
+              Generate final bill
+            </button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

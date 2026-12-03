@@ -1,0 +1,91 @@
+import express, { Request, Response, NextFunction } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import dotenv from 'dotenv';
+import { connectDatabase, disconnectDatabase } from './config/database';
+import healthRouter from './routes/health';
+import authRouter from './routes/auth';
+import settingsRouter from './routes/settings';
+import customersRouter from './routes/customers';
+import menuRouter from './routes/menu';
+import tablesRouter from './routes/tables';
+import operationsRouter from './routes/operations';
+import billingRouter from './routes/billing';
+import businessRouter from './routes/business';
+import { sanitizeRequest } from './middleware/sanitize';
+import { errorHandler } from './middleware/errorHandler';
+
+dotenv.config();
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+const isProd = process.env.NODE_ENV === 'production';
+
+// ── Security headers ─────────────────────────────────────────────────────────
+app.use(helmet());
+
+// ── CORS — only allow the configured frontend origin ────────────────────────
+app.use(cors({
+  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  credentials: true,          // required for cookies
+}));
+
+// ── Body & cookie parsing ────────────────────────────────────────────────────
+app.use(express.json());
+app.use(cookieParser());
+app.use(sanitizeRequest);
+
+// ── CSRF: state-mutating requests must carry the custom header ───────────────
+// This is a lightweight double-submit pattern — browsers cannot set custom
+// headers on cross-origin requests without a preflight, so its presence
+// proves the request originated from our frontend JS.
+app.use((req: Request, res: Response, next: NextFunction): void => {
+  const mutating = ['POST', 'PUT', 'PATCH', 'DELETE'];
+  if (isProd && mutating.includes(req.method)) {
+    if (!req.headers['x-requested-with']) {
+      res.status(403).json({ error: 'Forbidden' });
+      return;
+    }
+  }
+  next();
+});
+
+// ── Routes ───────────────────────────────────────────────────────────────────
+app.use('/api', healthRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/settings', settingsRouter);
+app.use('/api/customers', customersRouter);
+app.use('/api/menu', menuRouter);
+app.use('/api/tables', tablesRouter);
+app.use('/api', operationsRouter);
+app.use('/api', billingRouter);
+app.use('/api', businessRouter);
+app.use(errorHandler);
+
+// ── Server startup ───────────────────────────────────────────────────────────
+async function start(): Promise<void> {
+  await connectDatabase();
+
+  const server = app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+
+  async function shutdown(signal: string): Promise<void> {
+    console.log(`\n${signal} received — shutting down gracefully`);
+    server.close(async () => {
+      await disconnectDatabase();
+      process.exit(0);
+    });
+  }
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT',  () => shutdown('SIGINT'));
+}
+
+start().catch((err: unknown) => {
+  console.error('Failed to start server:', err instanceof Error ? err.message : err);
+  process.exit(1);
+});
+
+export default app;
