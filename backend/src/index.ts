@@ -19,7 +19,7 @@ import { errorHandler } from './middleware/errorHandler';
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = Number(process.env.PORT) || 5000;
 const isProd = process.env.NODE_ENV === 'production';
 
 // ── Security headers ─────────────────────────────────────────────────────────
@@ -67,7 +67,7 @@ app.use(errorHandler);
 async function start(): Promise<void> {
   await connectDatabase();
 
-  const server = app.listen(PORT, () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
 
