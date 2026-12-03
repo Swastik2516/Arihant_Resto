@@ -17,7 +17,7 @@ export function getCookieOptions() {
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: (isProd ? 'lax' : 'lax') as 'strict' | 'lax',
+    sameSite: (isProd ? 'strict' : 'lax') as 'strict' | 'lax',
     maxAge: 8 * 60 * 60 * 1000, // 8 hours in ms
     path: '/',
   };

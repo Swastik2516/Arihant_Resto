@@ -1,5 +1,3 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
-
 export interface ManagerData {
   _id: string;
   name: string;
@@ -16,7 +14,7 @@ async function apiFetch<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetch(path, {
     ...options,
     credentials: 'include',
     headers: {
@@ -26,7 +24,13 @@ async function apiFetch<T>(
     },
   });
 
-  const data = await res.json() as T | ApiError;
+  const text = await res.text();
+  let data: T | ApiError;
+  try {
+    data = JSON.parse(text) as T | ApiError;
+  } catch {
+    throw new Error(`Server returned unexpected response (HTTP ${res.status})`);
+  }
 
   if (!res.ok) {
     throw new Error((data as ApiError).error ?? 'Request failed');
