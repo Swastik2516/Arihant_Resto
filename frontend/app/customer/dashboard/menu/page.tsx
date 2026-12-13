@@ -257,7 +257,7 @@ export default function CustomerMenuPage() {
                   <div>
                     <p className="text-xs font-semibold text-slate-600 mb-2">Order Type</p>
                     <div className="flex gap-2 flex-wrap">
-                      {(['HOME_DELIVERY', 'TAKEAWAY', ...(info?.dineInOnlineEnabled ? ['DINE_IN'] : [])] as const).map(t => (
+                      {(['HOME_DELIVERY', 'TAKEAWAY', ...(info?.dineInOnlineEnabled ? ['DINE_IN'] : [])] as ('HOME_DELIVERY' | 'TAKEAWAY' | 'DINE_IN')[]).map(t => (
                         <button key={t} onClick={() => setOrderType(t)}
                           className={`rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors ${orderType === t ? 'bg-[#C49A45] text-white border-[#C49A45]' : 'border-slate-200 text-slate-600 hover:border-[#C49A45]'}`}>
                           {t.replace('_', ' ')}
