@@ -4,6 +4,7 @@ import { requireAuth, AuthRequest } from '../middleware/requireAuth';
 import { asyncHandler, AppError } from '../middleware/errorHandler';
 import { OnlineOrder, OnlineOrderStatus } from '../models/OnlineOrder';
 import { Notification, NotificationType } from '../models/Notification';
+import { logAudit } from '../services/auditService';
 import { ok, paginated } from '../utils/response';
 
 const router = Router();
@@ -19,6 +20,15 @@ const STATUS_NOTIFICATIONS: Partial<Record<OnlineOrderStatus, { type: Notificati
   REJECTED:         { type: 'ORDER_REJECTED',    title: 'Order Rejected',        message: n => `Your order ${n} could not be accepted.` },
   CANCELLED:        { type: 'ORDER_CANCELLED',   title: 'Order Cancelled',       message: n => `Your order ${n} has been cancelled.` },
 };
+
+// ── GET /api/online-orders/pending-count ─────────────────────────────────────
+router.get('/pending-count', asyncHandler(async (_req: AuthRequest, res: Response) => {
+  const count = await OnlineOrder.countDocuments({ status: 'PENDING' });
+  const recent = await OnlineOrder.find({ status: 'PENDING' })
+    .sort({ createdAt: -1 }).limit(10)
+    .select('orderNumber customerName grandTotalPaise orderType createdAt');
+  ok(res, { count, orders: recent });
+}));
 
 // ── GET /api/online-orders ────────────────────────────────────────────────────
 router.get('/', asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -47,6 +57,51 @@ router.get('/', asyncHandler(async (req: AuthRequest, res: Response) => {
 router.get('/:id', asyncHandler(async (_req: AuthRequest, res: Response) => {
   const order = await OnlineOrder.findById(_req.params.id);
   if (!order) throw new AppError('Online order not found', 404);
+  ok(res, order);
+}));
+
+// ── PATCH /api/online-orders/:id/delivery-charge ────────────────────────────
+router.patch('/:id/delivery-charge', asyncHandler(async (req: AuthRequest, res: Response) => {
+  const data = z.object({
+    deliveryChargePaise: z.number().int().min(0),
+    reason: z.string().trim().min(5).max(500),
+  }).parse(req.body);
+
+  const order = await OnlineOrder.findById(req.params.id);
+  if (!order) throw new AppError('Online order not found', 404);
+  if (!['PENDING', 'ACCEPTED'].includes(order.status)) {
+    throw new AppError('Delivery charge can only be overridden on pending or accepted orders', 400);
+  }
+
+  const oldCharge = order.deliveryChargePaise;
+  const diff = data.deliveryChargePaise - oldCharge;
+  order.deliveryChargePaise = data.deliveryChargePaise;
+  order.grandTotalPaise = order.grandTotalPaise + diff;
+  order.deliveryChargeOverridden = true;
+  order.deliveryChargeOverrideReason = data.reason;
+  await order.save();
+
+  await logAudit({
+    actorId: req.manager!.id,
+    actorUsername: req.manager!.username,
+    action: 'DELIVERY_CHARGE_OVERRIDDEN',
+    entityType: 'OnlineOrder',
+    entityId: String(order._id),
+    details: { oldCharge, newCharge: data.deliveryChargePaise, reason: data.reason },
+    ip: req.ip,
+  });
+
+  if (diff !== 0) {
+    await Notification.create({
+      customerId: order.customerId,
+      onlineOrderId: order._id,
+      orderNumber: order.orderNumber,
+      type: 'ORDER_ACCEPTED',
+      title: 'Delivery Charge Updated',
+      message: `Delivery charge for order ${order.orderNumber} updated. New total: ₹${(order.grandTotalPaise / 100).toFixed(0)}.`,
+    });
+  }
+
   ok(res, order);
 }));
 

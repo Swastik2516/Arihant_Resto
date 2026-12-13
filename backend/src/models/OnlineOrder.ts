@@ -46,6 +46,11 @@ export interface IOnlineOrder extends Document {
   subtotalPaise: number;
   discountPaise: number;
   deliveryChargePaise: number;
+  deliveryDistanceKm?: number;
+  deliveryDurationMinutes?: number;
+  deliveryPricingSnapshot?: string; // JSON snapshot of pricing config at order time
+  deliveryChargeOverridden?: boolean;
+  deliveryChargeOverrideReason?: string;
   taxPaise: number;
   cgstPaise: number;
   sgstPaise: number;
@@ -114,6 +119,11 @@ const OnlineOrderSchema = new Schema<IOnlineOrder>(
     subtotalPaise:     { type: Number, default: 0 },
     discountPaise:     { type: Number, default: 0 },
     deliveryChargePaise: { type: Number, default: 0 },
+    deliveryDistanceKm:  { type: Number },
+    deliveryDurationMinutes: { type: Number },
+    deliveryPricingSnapshot: { type: String },
+    deliveryChargeOverridden: { type: Boolean, default: false },
+    deliveryChargeOverrideReason: { type: String },
     taxPaise:          { type: Number, default: 0 },
     cgstPaise:         { type: Number, default: 0 },
     sgstPaise:         { type: Number, default: 0 },

@@ -24,12 +24,24 @@ export interface IRestaurantSettings extends Document {
   deliveryEnabled: boolean;
   takeawayEnabled: boolean;
   dineInOnlineEnabled: boolean;
+  // Legacy flat charge (kept for backward compat)
   deliveryChargePaise: number;
   freeDeliveryAbovePaise: number;
   minimumOrderPaise: number;
   paymentMethodCOD: boolean;
   paymentMethodPayAtRestaurant: boolean;
   paymentMethodUPIOnDelivery: boolean;
+  // Distance-based delivery
+  restaurantLatitude?: number;
+  restaurantLongitude?: number;
+  deliveryPricingModel: 'SLAB' | 'PER_KM';
+  deliveryBaseChargePaise: number;
+  deliveryBaseKm: number;
+  deliveryPerKmChargePaise: number;
+  deliveryMaxDistanceKm: number;
+  deliverySlabs: Array<{ upToKm: number; chargePaise: number }>;
+  freeDeliveryEnabled: boolean;
+  freeDeliveryMaxDistanceKm: number;
   invoicePrefix: string;
   invoiceFooter: string;
   currency: string;
@@ -69,6 +81,26 @@ const SettingsSchema = new Schema<IRestaurantSettings>(
     paymentMethodCOD:           { type: Boolean, default: true },
     paymentMethodPayAtRestaurant: { type: Boolean, default: true },
     paymentMethodUPIOnDelivery: { type: Boolean, default: true },
+    // Distance-based delivery
+    restaurantLatitude:         { type: Number },
+    restaurantLongitude:        { type: Number },
+    deliveryPricingModel:       { type: String, enum: ['SLAB', 'PER_KM'], default: 'SLAB' },
+    deliveryBaseChargePaise:    { type: Number, default: 2000, min: 0 },
+    deliveryBaseKm:             { type: Number, default: 2, min: 0 },
+    deliveryPerKmChargePaise:   { type: Number, default: 500, min: 0 },
+    deliveryMaxDistanceKm:      { type: Number, default: 10, min: 1 },
+    deliverySlabs: {
+      type: [{ upToKm: { type: Number, required: true }, chargePaise: { type: Number, required: true } }],
+      default: [
+        { upToKm: 2,  chargePaise: 2000 },
+        { upToKm: 4,  chargePaise: 3000 },
+        { upToKm: 6,  chargePaise: 4000 },
+        { upToKm: 8,  chargePaise: 5000 },
+        { upToKm: 10, chargePaise: 6000 },
+      ],
+    },
+    freeDeliveryEnabled:        { type: Boolean, default: false },
+    freeDeliveryMaxDistanceKm:  { type: Number, default: 2, min: 0 },
     invoicePrefix:       { type: String, default: 'AR' },
     invoiceFooter:       { type: String, default: 'Thank you for dining with us!' },
     currency:            { type: String, default: 'INR' },

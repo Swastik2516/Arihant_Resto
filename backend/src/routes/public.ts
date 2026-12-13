@@ -14,6 +14,7 @@ import { Notification } from '../models/Notification';
 import { PasswordResetToken } from '../models/PasswordResetToken';
 import { getOrCreateSettings } from '../services/settingsService';
 import { calculateOrderFinancials } from '../services/taxService';
+import { getDeliveryQuote, validateCoordinates } from '../services/distanceService';
 import { asyncHandler, AppError } from '../middleware/errorHandler';
 import { ok } from '../utils/response';
 import { getJwtSecret } from '../config/jwt';
@@ -96,6 +97,31 @@ router.get('/restaurant', asyncHandler(async (_req: Request, res: Response) => {
     paymentMethodUPIOnDelivery: s.paymentMethodUPIOnDelivery,
   });
 }));
+
+// ── POST /api/public/delivery/quote ──────────────────────────────────────────
+const routingLimiter = rateLimit({
+  windowMs: 60 * 1000, max: 20,
+  standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Too many routing requests. Please wait.' },
+});
+
+router.post('/delivery/quote', routingLimiter, asyncHandler(async (req: Request, res: Response) => {
+  const data = z.object({
+    latitude:     z.number().min(-90).max(90),
+    longitude:    z.number().min(-180).max(180),
+    subtotalPaise: z.number().int().min(0).default(0),
+  }).parse(req.body);
+
+  const settings = await getOrCreateSettings();
+  if (!settings.deliveryEnabled) {
+    ok(res, { distanceKm: -1, durationMinutes: -1, deliveryChargePaise: 0, isFree: false, isOutOfRange: false, routingSource: 'unavailable', pricingModel: 'SLAB', error: 'Delivery not available' });
+    return;
+  }
+
+  const quote = await getDeliveryQuote(data.latitude, data.longitude, settings, data.subtotalPaise);
+  ok(res, quote);
+}));
+
 
 // ── POST /api/public/auth/register ────────────────────────────────────────────
 router.post('/auth/register', registerLimiter, asyncHandler(async (req: Request, res: Response) => {
@@ -393,13 +419,52 @@ router.post('/orders', requireMember, asyncHandler(async (req: MemberRequest, re
     settings,
   });
 
-  // Apply delivery charge
-  const deliveryChargePaise =
-    data.orderType === 'HOME_DELIVERY' &&
-    settings.deliveryChargePaise > 0 &&
-    (settings.freeDeliveryAbovePaise === 0 || totals.subtotalPaise < settings.freeDeliveryAbovePaise)
-      ? settings.deliveryChargePaise
-      : 0;
+  // Calculate delivery charge server-side using distance (never trust frontend)
+  let deliveryChargePaise = 0;
+  let deliveryDistanceKm: number | undefined;
+  let deliveryDurationMinutes: number | undefined;
+  let deliveryPricingSnapshot: string | undefined;
+
+  if (data.orderType === 'HOME_DELIVERY' && deliveryAddr) {
+    const lat = deliveryAddr.latitude;
+    const lon = deliveryAddr.longitude;
+
+    if (lat != null && lon != null && validateCoordinates(lat, lon)) {
+      const quote = await getDeliveryQuote(lat, lon, settings, totals.subtotalPaise);
+
+      if (quote.isOutOfRange) {
+        throw new AppError(
+          `Delivery is not available beyond ${settings.deliveryMaxDistanceKm ?? 10} km. Your location is ${quote.distanceKm} km away.`,
+          400
+        );
+      }
+
+      deliveryChargePaise = quote.deliveryChargePaise;
+      if (quote.distanceKm >= 0) deliveryDistanceKm = quote.distanceKm;
+      if (quote.durationMinutes >= 0) deliveryDurationMinutes = quote.durationMinutes;
+
+      // Snapshot pricing config for historical preservation
+      deliveryPricingSnapshot = JSON.stringify({
+        model: settings.deliveryPricingModel,
+        baseChargePaise: settings.deliveryBaseChargePaise,
+        baseKm: settings.deliveryBaseKm,
+        perKmChargePaise: settings.deliveryPerKmChargePaise,
+        maxDistanceKm: settings.deliveryMaxDistanceKm,
+        slabs: settings.deliverySlabs,
+        freeDeliveryEnabled: settings.freeDeliveryEnabled,
+        freeDeliveryAbovePaise: settings.freeDeliveryAbovePaise,
+        freeDeliveryMaxDistanceKm: settings.freeDeliveryMaxDistanceKm,
+        routingSource: quote.routingSource,
+        calculatedAt: new Date().toISOString(),
+      });
+    } else {
+      // No coordinates — use legacy flat charge as fallback
+      const freeByAmount = settings.freeDeliveryEnabled &&
+        settings.freeDeliveryAbovePaise > 0 &&
+        totals.subtotalPaise >= settings.freeDeliveryAbovePaise;
+      deliveryChargePaise = freeByAmount ? 0 : (settings.deliveryChargePaise ?? 0);
+    }
+  }
 
   const grandTotalPaise = totals.grandTotalPaise + deliveryChargePaise;
 
@@ -436,6 +501,9 @@ router.post('/orders', requireMember, asyncHandler(async (req: MemberRequest, re
     subtotalPaise: totals.subtotalPaise,
     discountPaise: totals.discountPaise,
     deliveryChargePaise,
+    deliveryDistanceKm,
+    deliveryDurationMinutes,
+    deliveryPricingSnapshot,
     taxPaise: totals.taxPaise,
     cgstPaise: totals.cgstPaise,
     sgstPaise: totals.sgstPaise,
@@ -463,6 +531,9 @@ router.post('/orders', requireMember, asyncHandler(async (req: MemberRequest, re
   ok(res, {
     orderNumber: onlineOrder.orderNumber,
     grandTotalPaise: onlineOrder.grandTotalPaise,
+    deliveryChargePaise: onlineOrder.deliveryChargePaise,
+    deliveryDistanceKm: onlineOrder.deliveryDistanceKm,
+    deliveryDurationMinutes: onlineOrder.deliveryDurationMinutes,
     status: onlineOrder.status,
     _id: onlineOrder._id,
   }, 201);
