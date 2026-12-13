@@ -1,6 +1,7 @@
 import { Schema, model, Document, Types } from 'mongoose';
 
 export type OrderType     = 'DINE_IN' | 'PARCEL' | 'PARTY';
+export type OrderSource   = 'POS' | 'ONLINE';
 export type OrderStatus   = 'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SERVED' | 'COMPLETED' | 'CANCELLED';
 export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID';
 export type Variant       = string;
@@ -47,6 +48,8 @@ export interface IOrder extends Document {
   cancelReason?: string;
   cancelledBy?: Types.ObjectId;
   cancelledAt?: Date;
+  source: OrderSource;
+  deliveryAddress?: string;
   createdBy: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -97,6 +100,8 @@ const OrderSchema = new Schema<IOrder>(
     cancelReason:      { type: String },
     cancelledBy:       { type: Schema.Types.ObjectId, ref: 'Manager' },
     cancelledAt:       { type: Date },
+    source:            { type: String, enum: ['POS', 'ONLINE'], default: 'POS' },
+    deliveryAddress:   { type: String, trim: true },
     createdBy:         { type: Schema.Types.ObjectId, ref: 'Manager', required: true },
   },
   { timestamps: true }

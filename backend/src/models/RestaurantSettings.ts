@@ -20,6 +20,16 @@ export interface IRestaurantSettings extends Document {
   parcelChargeEnabled: boolean;
   upiId?: string;
   upiMerchantName?: string;
+  onlineOrderingEnabled: boolean;
+  deliveryEnabled: boolean;
+  takeawayEnabled: boolean;
+  dineInOnlineEnabled: boolean;
+  deliveryChargePaise: number;
+  freeDeliveryAbovePaise: number;
+  minimumOrderPaise: number;
+  paymentMethodCOD: boolean;
+  paymentMethodPayAtRestaurant: boolean;
+  paymentMethodUPIOnDelivery: boolean;
   invoicePrefix: string;
   invoiceFooter: string;
   currency: string;
@@ -49,6 +59,16 @@ const SettingsSchema = new Schema<IRestaurantSettings>(
     parcelChargeEnabled: { type: Boolean, default: false },
     upiId:               { type: String, default: '' },
     upiMerchantName:     { type: String, default: '' },
+    onlineOrderingEnabled:      { type: Boolean, default: true },
+    deliveryEnabled:            { type: Boolean, default: true },
+    takeawayEnabled:            { type: Boolean, default: true },
+    dineInOnlineEnabled:        { type: Boolean, default: false },
+    deliveryChargePaise:        { type: Number, default: 0, min: 0 },
+    freeDeliveryAbovePaise:     { type: Number, default: 0, min: 0 },
+    minimumOrderPaise:          { type: Number, default: 0, min: 0 },
+    paymentMethodCOD:           { type: Boolean, default: true },
+    paymentMethodPayAtRestaurant: { type: Boolean, default: true },
+    paymentMethodUPIOnDelivery: { type: Boolean, default: true },
     invoicePrefix:       { type: String, default: 'AR' },
     invoiceFooter:       { type: String, default: 'Thank you for dining with us!' },
     currency:            { type: String, default: 'INR' },

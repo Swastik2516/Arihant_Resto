@@ -8,6 +8,7 @@ import { Bill } from '../models/Bill';
 import { Order } from '../models/Order';
 import { Payment } from '../models/Payment';
 import { RestaurantTable } from '../models/RestaurantTable';
+import { OnlineOrder } from '../models/OnlineOrder';
 import { startOfTodayIST, endOfTodayIST, startOfMonthIST, parseISTDateRange } from '../utils/dates';
 import { ok, paginated } from '../utils/response';
 
@@ -19,7 +20,7 @@ router.get('/dashboard', asyncHandler(async (_req: AuthRequest, res: Response) =
   const todayEnd = endOfTodayIST();
   const monthStart = startOfMonthIST();
   const billMatch: Record<string, unknown> = { createdAt: { $gte: todayStart, $lte: todayEnd }, status: { $in: ['FINAL','REFUNDED'] } };
-  const [todayBills, monthBills, todayExpenses, orderCounts, tables, recentOrders, recentBills] = await Promise.all([
+  const [todayBills, monthBills, todayExpenses, orderCounts, tables, recentOrders, recentBills, onlineOrderCounts] = await Promise.all([
     Bill.find(billMatch).lean(),
     Bill.find({ createdAt: { $gte: monthStart }, status: { $in: ['FINAL','REFUNDED'] } }).lean(),
     Expense.aggregate([{ $match: { date: { $gte: todayStart, $lte: todayEnd }, isCancelled: false } }, { $group: { _id: null, total: { $sum: '$amountPaise' } } }]),
@@ -30,6 +31,7 @@ router.get('/dashboard', asyncHandler(async (_req: AuthRequest, res: Response) =
     RestaurantTable.find({ isActive: true }).lean(),
     Order.find({ createdAt: { $gte: todayStart, $lte: todayEnd } }).sort({ createdAt: -1 }).limit(8).lean(),
     Bill.find(billMatch).sort({ createdAt: -1 }).limit(8).lean(),
+    OnlineOrder.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
   ]);
   const sum = (items: Array<{ grandTotalPaise: number }>) => items.reduce((n, b) => n + b.grandTotalPaise, 0);
   const totalSales = sum(todayBills);
@@ -43,6 +45,8 @@ router.get('/dashboard', asyncHandler(async (_req: AuthRequest, res: Response) =
   orderCounts.forEach((r: { _id: string; count: number }) => { counts[r._id] = r.count; });
   const paymentMap: Record<string, number> = {};
   paymentTotals.forEach((r: { _id: string; total: number }) => { paymentMap[r._id] = r.total; });
+  const onlineMap: Record<string, number> = {};
+  onlineOrderCounts.forEach((r: { _id: string; count: number }) => { onlineMap[r._id] = r.count; });
   ok(res, {
     todaySalesPaise: totalSales,
     todayOrders: todayBills.length,
@@ -59,6 +63,8 @@ router.get('/dashboard', asyncHandler(async (_req: AuthRequest, res: Response) =
     netOperatingBalancePaise: monthlyRevenue - expensePaise,
     recentOrders,
     recentBills,
+    onlinePendingOrders: onlineMap.PENDING || 0,
+    onlineActiveOrders: (onlineMap.ACCEPTED || 0) + (onlineMap.PREPARING || 0) + (onlineMap.READY || 0) + (onlineMap.OUT_FOR_DELIVERY || 0),
   });
 }));
 

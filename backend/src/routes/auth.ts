@@ -18,7 +18,7 @@ export function getCookieOptions() {
     httpOnly: true,
     secure: isProd,
     sameSite: (isProd ? 'strict' : 'lax') as 'strict' | 'lax',
-    maxAge: 8 * 60 * 60 * 1000, // 8 hours in ms
+    maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
     path: '/',
   };
 }
@@ -186,6 +186,62 @@ router.post('/change-password', requireAuth, async (req: AuthRequest, res: Respo
   });
 
   res.json({ message: 'Password updated successfully' });
+});
+
+const UpdateProfileSchema = z.object({
+  name:     z.string().trim().min(1).max(120).optional(),
+  username: z.string().trim().min(3).max(60).toLowerCase().optional(),
+  email:    z.string().trim().email().optional().or(z.literal('')),
+}).refine(d => Object.keys(d).length > 0, 'At least one field required');
+
+const DeleteAccountSchema = z.object({
+  password: z.string().min(1, 'Password is required'),
+});
+
+// ── PUT /api/auth/profile ────────────────────────────────────────────────────
+router.put('/profile', requireAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+  const parsed = UpdateProfileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' });
+    return;
+  }
+  const { name, username, email } = parsed.data;
+  if (username) {
+    const conflict = await Manager.findOne({ username, _id: { $ne: req.manager!.id } });
+    if (conflict) { res.status(409).json({ error: 'Username already taken' }); return; }
+  }
+  const manager = await Manager.findByIdAndUpdate(
+    req.manager!.id,
+    { ...(name && { name }), ...(username && { username }), ...(email !== undefined && { email: email || undefined }) },
+    { new: true, runValidators: true }
+  );
+  if (!manager) { res.status(404).json({ error: 'Account not found' }); return; }
+  // If username changed, issue fresh token
+  if (username && username !== req.manager!.username) {
+    const payload: JwtPayload = { sub: req.manager!.id, username: manager.username, role: manager.role, tokenVersion: manager.tokenVersion };
+    const token = jwt.sign(payload, getJwtSecret(), { expiresIn: JWT_EXPIRES_IN } as object);
+    res.cookie(COOKIE_NAME, token, getCookieOptions());
+  }
+  await logAudit({ actorId: req.manager!.id, actorUsername: req.manager!.username, action: 'PROFILE_UPDATED', entityType: 'Manager', entityId: req.manager!.id, ip: req.ip });
+  res.json({ message: 'Profile updated', manager: manager.toJSON() });
+});
+
+// ── DELETE /api/auth/account ─────────────────────────────────────────────────
+router.delete('/account', requireAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+  const parsed = DeleteAccountSchema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Password required' }); return; }
+
+  const manager = await Manager.findById(req.manager!.id).select('+passwordHash');
+  if (!manager) { res.status(404).json({ error: 'Account not found' }); return; }
+
+  const matches = await bcrypt.compare(parsed.data.password, manager.passwordHash);
+  if (!matches) { res.status(401).json({ error: 'Incorrect password' }); return; }
+
+  await Manager.findByIdAndDelete(manager._id);
+  await logAudit({ actorId: req.manager!.id, actorUsername: req.manager!.username, action: 'MANAGER_ACCOUNT_DELETED', entityType: 'Manager', entityId: req.manager!.id, ip: req.ip });
+
+  res.clearCookie(COOKIE_NAME, { path: '/' });
+  res.json({ message: 'Manager account deleted. All sessions revoked.' });
 });
 
 export default router;

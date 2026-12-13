@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import healthRouter from './routes/health';
 import authRouter from './routes/auth';
+import publicRouter from './routes/public';
 import settingsRouter from './routes/settings';
 import customersRouter from './routes/customers';
 import menuRouter from './routes/menu';
@@ -13,6 +14,7 @@ import tablesRouter from './routes/tables';
 import operationsRouter from './routes/operations';
 import billingRouter from './routes/billing';
 import businessRouter from './routes/business';
+import onlineOrdersRouter from './routes/onlineOrders';
 import { sanitizeRequest } from './middleware/sanitize';
 import { errorHandler } from './middleware/errorHandler';
 
@@ -54,6 +56,8 @@ app.use((req: Request, res: Response, next: NextFunction): void => {
 // ── Routes ───────────────────────────────────────────────────────────────────
 app.use('/api', healthRouter);
 app.use('/api/auth', authRouter);
+// Public routes — no auth, open CORS for online ordering page
+app.use('/api/public', cors({ origin: '*', credentials: false }), publicRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/customers', customersRouter);
 app.use('/api/menu', menuRouter);
@@ -61,6 +65,7 @@ app.use('/api/tables', tablesRouter);
 app.use('/api', operationsRouter);
 app.use('/api', billingRouter);
 app.use('/api', businessRouter);
+app.use('/api/online-orders', onlineOrdersRouter);
 app.use(errorHandler);
 
 // ── Server startup ───────────────────────────────────────────────────────────

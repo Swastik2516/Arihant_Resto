@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   RefreshCw, ChefHat, Package, Users, PartyPopper,
-  CheckCircle2, Clock, Flame, Bell, Receipt, Loader2,
+  CheckCircle2, Clock, Flame, Bell, Receipt, Loader2, Globe, MapPin,
 } from 'lucide-react';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 
@@ -22,6 +22,9 @@ interface Order {
   grandTotalPaise: number;
   tableNumber?: number;
   customerName?: string;
+  customerPhone?: string;
+  deliveryAddress?: string;
+  source?: 'POS' | 'ONLINE';
   createdAt: string;
   kots?: KotSummary[];
 }
@@ -178,11 +181,27 @@ export default function ActiveOrdersPage() {
 
               {/* Card body */}
               <div className="px-4 py-3 space-y-3">
-                {/* Customer name if present */}
-                {order.customerName && (
+                {/* Customer name / phone if present */}
+                {(order.customerName || order.customerPhone) && (
                   <p className="text-xs opacity-60" style={{ color: '#53351E' }}>
-                    Customer: {order.customerName}
+                    {order.customerName}{order.customerPhone ? ` · ${order.customerPhone}` : ''}
                   </p>
+                )}
+
+                {/* Online order badge + delivery address */}
+                {order.source === 'ONLINE' && (
+                  <div className="flex items-start gap-1.5 rounded-lg px-2 py-1.5" style={{ backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE' }}>
+                    <Globe className="w-3.5 h-3.5 mt-0.5 shrink-0 text-blue-500" />
+                    <div>
+                      <span className="text-xs font-semibold text-blue-600">Online Order</span>
+                      {order.deliveryAddress && (
+                        <p className="text-xs text-blue-500 mt-0.5 flex items-start gap-1">
+                          <MapPin className="w-3 h-3 mt-0.5 shrink-0" />
+                          {order.deliveryAddress}
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 )}
 
                 {/* Kitchen status row */}

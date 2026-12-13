@@ -12,6 +12,7 @@
     "test:auth": "tsx scripts/testAuth.ts",
     "test:auth:live": "tsx scripts/testAuthLive.ts",
     "seed:manager": "tsx scripts/seedManager.ts",
+    "create:manager": "tsx scripts/createManager.ts",
     "seed:tables": "tsx scripts/seedTables.ts",
     "seed:menu": "tsx scripts/seedMenu.ts"
   },

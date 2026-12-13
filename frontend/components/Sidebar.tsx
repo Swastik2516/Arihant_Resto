@@ -8,6 +8,7 @@ import {
   LayoutDashboard, PlusCircle, ClipboardList, UtensilsCrossed,
   Grid3X3, Receipt, BarChart2, Wallet,
   Settings, LogOut, ChevronLeft, ChevronRight, Loader2, X, Menu,
+  Smartphone, Users,
 } from 'lucide-react';
 import { apiLogout } from '@/lib/api';
 
@@ -20,6 +21,8 @@ const NAV = [
   { label: 'Billing',        href: '/dashboard/billing',       icon: Receipt },
   { label: 'Bill History',   href: '/dashboard/bill-history',  icon: Receipt },
   { label: 'Sales Reports',  href: '/dashboard/reports',       icon: BarChart2 },
+  { label: 'Online Orders',  href: '/dashboard/online-orders', icon: Smartphone },
+  { label: 'Customers',      href: '/dashboard/customers',     icon: Users },
   { label: 'Expenses',       href: '/dashboard/expenses',      icon: Wallet },
   { label: 'Settings',       href: '/dashboard/settings',      icon: Settings },
 ];
