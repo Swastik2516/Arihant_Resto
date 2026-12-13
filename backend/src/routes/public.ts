@@ -425,6 +425,15 @@ router.post('/orders', requireMember, asyncHandler(async (req: MemberRequest, re
   let deliveryDurationMinutes: number | undefined;
   let deliveryPricingSnapshot: string | undefined;
 
+  // Build google maps link from coordinates if not provided
+  let deliveryAddr = data.deliveryAddress;
+  if (deliveryAddr && deliveryAddr.latitude && deliveryAddr.longitude && !deliveryAddr.googleMapsLink) {
+    deliveryAddr = {
+      ...deliveryAddr,
+      googleMapsLink: `https://www.google.com/maps?q=${deliveryAddr.latitude},${deliveryAddr.longitude}`,
+    };
+  }
+
   if (data.orderType === 'HOME_DELIVERY' && deliveryAddr) {
     const lat = deliveryAddr.latitude;
     const lon = deliveryAddr.longitude;
@@ -479,15 +488,6 @@ router.post('/orders', requireMember, asyncHandler(async (req: MemberRequest, re
     createdAt: { $gte: new Date(new Date().setHours(0, 0, 0, 0)) },
   });
   const orderNumber = `ONL-${dateKey}-${String(count + 1).padStart(4, '0')}`;
-
-  // Build google maps link from coordinates if not provided
-  let deliveryAddr = data.deliveryAddress;
-  if (deliveryAddr && deliveryAddr.latitude && deliveryAddr.longitude && !deliveryAddr.googleMapsLink) {
-    deliveryAddr = {
-      ...deliveryAddr,
-      googleMapsLink: `https://www.google.com/maps?q=${deliveryAddr.latitude},${deliveryAddr.longitude}`,
-    };
-  }
 
   const onlineOrder = await OnlineOrder.create({
     orderNumber,
