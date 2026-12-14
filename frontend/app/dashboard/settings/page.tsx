@@ -19,6 +19,11 @@ interface Settings {
   deliveryChargePaise: number; freeDeliveryAbovePaise: number;
   minimumOrderPaise: number;
   paymentMethodCOD: boolean; paymentMethodPayAtRestaurant: boolean; paymentMethodUPIOnDelivery: boolean;
+  restaurantLatitude: number; restaurantLongitude: number;
+  deliveryPricingModel: string;
+  deliveryBaseChargePaise: number; deliveryBaseKm: number;
+  deliveryPerKmChargePaise: number; deliveryMaxDistanceKm: number;
+  freeDeliveryEnabled: boolean; freeDeliveryMaxDistanceKm: number;
 }
 
 interface ManagerData { _id: string; name: string; username: string; email?: string }
@@ -234,6 +239,63 @@ export default function SettingsPage() {
         {toggle(s.paymentMethodCOD, setBool('paymentMethodCOD'), 'Cash on Delivery')}
         {toggle(s.paymentMethodPayAtRestaurant, setBool('paymentMethodPayAtRestaurant'), 'Pay at Restaurant')}
         {toggle(s.paymentMethodUPIOnDelivery, setBool('paymentMethodUPIOnDelivery'), 'UPI on Delivery')}
+      </section>
+
+      {/* Delivery Pricing */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="flex items-center gap-2 mb-1">
+          <Globe className="h-5 w-5 text-[#C49A45]" />
+          <h2 className="font-semibold text-[#101418]">Delivery Pricing</h2>
+        </div>
+        <p className="text-xs text-slate-500">Restaurant location is used to calculate driving distance to customer. Arihant Resto Raibag coordinates are pre-set.</p>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Restaurant Latitude</label>
+            <input type="number" step="0.0001" value={s.restaurantLatitude} onChange={setNum('restaurantLatitude')} className={inp} />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Restaurant Longitude</label>
+            <input type="number" step="0.0001" value={s.restaurantLongitude} onChange={setNum('restaurantLongitude')} className={inp} />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Pricing Model</label>
+            <select value={s.deliveryPricingModel} onChange={set('deliveryPricingModel')} className={inp}>
+              <option value="SLAB">Slab (distance ranges)</option>
+              <option value="PER_KM">Per KM</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Max Delivery Distance (km)</label>
+            <input type="number" value={s.deliveryMaxDistanceKm} onChange={setNum('deliveryMaxDistanceKm')} min={1} className={inp} />
+          </div>
+          {s.deliveryPricingModel === 'PER_KM' && (
+            <>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Base Charge (paise)</label>
+                <input type="number" value={s.deliveryBaseChargePaise} onChange={setNum('deliveryBaseChargePaise')} min={0} className={inp} />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Base KM (included in base charge)</label>
+                <input type="number" value={s.deliveryBaseKm} onChange={setNum('deliveryBaseKm')} min={0} className={inp} />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Per KM Charge (paise)</label>
+                <input type="number" value={s.deliveryPerKmChargePaise} onChange={setNum('deliveryPerKmChargePaise')} min={0} className={inp} />
+              </div>
+            </>
+          )}
+        </div>
+        <div className="space-y-2">
+          {toggle(s.freeDeliveryEnabled, setBool('freeDeliveryEnabled'), 'Enable free delivery within distance')}
+          {s.freeDeliveryEnabled && (
+            <div className="grid sm:grid-cols-2 gap-3 pl-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Free Delivery Max Distance (km)</label>
+                <input type="number" value={s.freeDeliveryMaxDistanceKm} onChange={setNum('freeDeliveryMaxDistanceKm')} min={0} className={inp} />
+              </div>
+            </div>
+          )}
+        </div>
       </section>
 
       <button onClick={saveSettings} disabled={saving}

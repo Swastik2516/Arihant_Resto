@@ -82,8 +82,8 @@ const SettingsSchema = new Schema<IRestaurantSettings>(
     paymentMethodPayAtRestaurant: { type: Boolean, default: true },
     paymentMethodUPIOnDelivery: { type: Boolean, default: true },
     // Distance-based delivery
-    restaurantLatitude:         { type: Number },
-    restaurantLongitude:        { type: Number },
+    restaurantLatitude:         { type: Number, default: 16.4678 },
+    restaurantLongitude:        { type: Number, default: 74.7659 },
     deliveryPricingModel:       { type: String, enum: ['SLAB', 'PER_KM'], default: 'SLAB' },
     deliveryBaseChargePaise:    { type: Number, default: 2000, min: 0 },
     deliveryBaseKm:             { type: Number, default: 2, min: 0 },

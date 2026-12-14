@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Search, Plus, Minus, ShoppingCart, X, MapPin, Navigation, Loader2 } from 'lucide-react';
+import { Search, Plus, Minus, ShoppingCart, X, MapPin, Navigation, Loader2, Truck } from 'lucide-react';
 import {
-  getPublicMenu, getRestaurantInfo, placeOrder, getAddresses,
-  MenuItem, Category, RestaurantInfo, DeliveryAddress, PlaceOrderPayload,
+  getPublicMenu, getRestaurantInfo, placeOrder, getAddresses, getDeliveryQuote,
+  MenuItem, Category, RestaurantInfo, DeliveryAddress, PlaceOrderPayload, DeliveryQuote,
 } from '@/lib/customerApi';
 import { useRouter } from 'next/navigation';
 
@@ -25,7 +25,13 @@ export default function CustomerMenuPage() {
   const [orderType, setOrderType] = useState<'HOME_DELIVERY' | 'TAKEAWAY' | 'DINE_IN'>('HOME_DELIVERY');
   const [paymentMethod, setPaymentMethod] = useState<'CASH_ON_DELIVERY' | 'PAY_AT_RESTAURANT' | 'UPI_ON_DELIVERY'>('CASH_ON_DELIVERY');
   const [useExistingAddr, setUseExistingAddr] = useState('');
-  const [addrForm, setAddrForm] = useState({ recipientName: '', contactNumber: '', flatHouseNo: '', streetArea: '', landmark: '', villageCity: '', district: '', state: '', pinCode: '', additionalInstructions: '', latitude: '', longitude: '', googleMapsLink: '' });
+  const [addrForm, setAddrForm] = useState({
+    recipientName: '', contactNumber: '', flatHouseNo: '', streetArea: '',
+    landmark: '', villageCity: '', district: '', state: '', pinCode: '',
+    additionalInstructions: '', latitude: '', longitude: '', googleMapsLink: '',
+  });
+  const [quote, setQuote] = useState<DeliveryQuote | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
   const [locLoading, setLocLoading] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [orderError, setOrderError] = useState('');
@@ -38,9 +44,39 @@ export default function CustomerMenuPage() {
       setInfo(ri);
       setSavedAddresses(addrs);
       const def = addrs.find(a => a.isDefault);
-      if (def) setUseExistingAddr(def._id);
+      if (def) {
+        setUseExistingAddr(def._id);
+        if (def.latitude && def.longitude) fetchQuote(def.latitude, def.longitude, 0);
+      }
     }).catch(() => {});
   }, []);
+
+  async function fetchQuote(lat: number, lng: number, subtotal: number) {
+    setQuoteLoading(true);
+    try {
+      const q = await getDeliveryQuote(lat, lng, subtotal);
+      setQuote(q);
+    } catch { setQuote(null); }
+    finally { setQuoteLoading(false); }
+  }
+
+  // Re-fetch quote when saved address selection changes
+  useEffect(() => {
+    if (orderType !== 'HOME_DELIVERY') { setQuote(null); return; }
+    if (useExistingAddr) {
+      const saved = savedAddresses.find(a => a._id === useExistingAddr);
+      if (saved?.latitude && saved?.longitude) {
+        fetchQuote(saved.latitude, saved.longitude, subtotal);
+      } else {
+        setQuote(null);
+      }
+    } else if (addrForm.latitude && addrForm.longitude) {
+      fetchQuote(parseFloat(addrForm.latitude), parseFloat(addrForm.longitude), subtotal);
+    } else {
+      setQuote(null);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [useExistingAddr, orderType]);
 
   const filtered = items.filter(i => {
     const matchCat = !activeCat || i.category._id === activeCat;
@@ -58,8 +94,7 @@ export default function CustomerMenuPage() {
 
   function changeQty(item: MenuItem, variant: string, delta: number) {
     setCart(c => c.map(ci => ci.item._id === item._id && ci.variant === variant
-      ? { ...ci, qty: ci.qty + delta }
-      : ci).filter(ci => ci.qty > 0));
+      ? { ...ci, qty: ci.qty + delta } : ci).filter(ci => ci.qty > 0));
   }
 
   function cartQty(item: MenuItem, variant = 'FULL') {
@@ -67,9 +102,14 @@ export default function CustomerMenuPage() {
   }
 
   const subtotal = cart.reduce((s, ci) => s + ci.price * ci.qty, 0);
-  const deliveryCharge = info && orderType === 'HOME_DELIVERY' && info.deliveryChargePaise > 0 &&
-    (info.freeDeliveryAbovePaise === 0 || subtotal < info.freeDeliveryAbovePaise)
-    ? info.deliveryChargePaise : 0;
+
+  // Delivery charge: use live quote if available, else fallback to flat
+  const deliveryCharge = orderType !== 'HOME_DELIVERY' ? 0
+    : quote
+      ? (quote.isOutOfRange ? 0 : quote.deliveryChargePaise)
+      : (info && info.deliveryChargePaise > 0 && (info.freeDeliveryAbovePaise === 0 || subtotal < info.freeDeliveryAbovePaise)
+          ? info.deliveryChargePaise : 0);
+
   const total = subtotal + deliveryCharge;
 
   function useCurrentLocation() {
@@ -80,11 +120,11 @@ export default function CustomerMenuPage() {
         const lat = pos.coords.latitude.toFixed(6);
         const lng = pos.coords.longitude.toFixed(6);
         setAddrForm(f => ({
-          ...f,
-          latitude: lat, longitude: lng,
+          ...f, latitude: lat, longitude: lng,
           googleMapsLink: `https://www.google.com/maps?q=${lat},${lng}`,
         }));
         setLocLoading(false);
+        fetchQuote(parseFloat(lat), parseFloat(lng), subtotal);
       },
       () => { alert('Location permission denied. Please enter address manually.'); setLocLoading(false); }
     );
@@ -93,9 +133,9 @@ export default function CustomerMenuPage() {
   const handlePlaceOrder = useCallback(async () => {
     setOrderError(''); setOrderSuccess('');
     if (cart.length === 0) { setOrderError('Cart is empty'); return; }
+    if (quote?.isOutOfRange) { setOrderError(`Sorry, delivery is not available to your location (${quote.distanceKm} km away).`); return; }
 
     let deliveryAddress: PlaceOrderPayload['deliveryAddress'] | undefined;
-
     if (orderType === 'HOME_DELIVERY') {
       if (useExistingAddr) {
         const saved = savedAddresses.find(a => a._id === useExistingAddr);
@@ -129,27 +169,22 @@ export default function CustomerMenuPage() {
 
     setPlacing(true);
     try {
-      const result = await placeOrder({
-        orderType, paymentMethod,
+      const result = await placeOrder({ orderType, paymentMethod,
         items: cart.map(ci => ({ foodItemId: ci.item._id, variant: ci.variant, quantity: ci.qty })),
         deliveryAddress,
       });
-      setCart([]);
-      setShowCart(false);
+      setCart([]); setShowCart(false);
       setOrderSuccess(`Order ${result.orderNumber} placed! Total: ${money(result.grandTotalPaise)}`);
       router.push('/customer/dashboard/orders');
     } catch (err) {
       setOrderError(err instanceof Error ? err.message : 'Order failed');
-    } finally {
-      setPlacing(false);
-    }
-  }, [cart, orderType, paymentMethod, useExistingAddr, savedAddresses, addrForm, router]);
+    } finally { setPlacing(false); }
+  }, [cart, orderType, paymentMethod, useExistingAddr, savedAddresses, addrForm, quote, router]);
 
   const totalItems = cart.reduce((s, ci) => s + ci.qty, 0);
 
   return (
     <div className="space-y-4">
-      {/* Search + Category filter */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -164,7 +199,6 @@ export default function CustomerMenuPage() {
         </button>
       </div>
 
-      {/* Category pills */}
       <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
         <button onClick={() => setActiveCat('')}
           className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${!activeCat ? 'bg-[#C49A45] text-white' : 'bg-white border border-slate-200 text-slate-600 hover:border-[#C49A45]'}`}>
@@ -180,7 +214,6 @@ export default function CustomerMenuPage() {
 
       {orderSuccess && <p className="rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-700">{orderSuccess}</p>}
 
-      {/* Menu grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map(item => {
           const qty = cartQty(item);
@@ -260,7 +293,7 @@ export default function CustomerMenuPage() {
                       {(['HOME_DELIVERY', 'TAKEAWAY', ...(info?.dineInOnlineEnabled ? ['DINE_IN'] : [])] as ('HOME_DELIVERY' | 'TAKEAWAY' | 'DINE_IN')[]).map(t => (
                         <button key={t} onClick={() => setOrderType(t)}
                           className={`rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors ${orderType === t ? 'bg-[#C49A45] text-white border-[#C49A45]' : 'border-slate-200 text-slate-600 hover:border-[#C49A45]'}`}>
-                          {t.replace('_', ' ')}
+                          {t.replace(/_/g, ' ')}
                         </button>
                       ))}
                     </div>
@@ -350,22 +383,81 @@ export default function CustomerMenuPage() {
                             className="h-9 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-[#C49A45]" />
                         </div>
                       )}
+
+                      {/* Live delivery quote */}
+                      {orderType === 'HOME_DELIVERY' && (
+                        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                          {quoteLoading ? (
+                            <div className="flex items-center gap-2 text-xs text-slate-500">
+                              <Loader2 className="h-3 w-3 animate-spin" /> Calculating delivery charge…
+                            </div>
+                          ) : quote ? (
+                            <div className="space-y-1 text-xs">
+                              <div className="flex items-center gap-1.5 font-medium text-slate-700">
+                                <Truck className="h-3.5 w-3.5 text-[#C49A45]" /> Delivery Details
+                              </div>
+                              {quote.isOutOfRange ? (
+                                <p className="text-red-600 font-medium">
+                                  ❌ Outside delivery range ({quote.distanceKm} km). Max {info?.deliveryChargePaise ? '10' : '—'} km.
+                                </p>
+                              ) : (
+                                <>
+                                  <div className="flex justify-between text-slate-600">
+                                    <span>Distance from Arihant Resto</span>
+                                    <span className="font-semibold">{quote.distanceKm} km</span>
+                                  </div>
+                                  {quote.durationMinutes > 0 && (
+                                    <div className="flex justify-between text-slate-600">
+                                      <span>Estimated delivery time</span>
+                                      <span className="font-semibold">{quote.durationMinutes} min</span>
+                                    </div>
+                                  )}
+                                  <div className="flex justify-between">
+                                    <span className="text-slate-600">Delivery charge</span>
+                                    <span className={`font-bold ${quote.isFree ? 'text-green-600' : 'text-[#C49A45]'}`}>
+                                      {quote.isFree ? 'FREE' : money(quote.deliveryChargePaise)}
+                                    </span>
+                                  </div>
+                                  {quote.error && (
+                                    <p className="text-amber-600 text-[10px]">⚠ {quote.error}</p>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                              <Navigation className="h-3 w-3" /> Share your location to see delivery charge
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
                   {/* Bill summary */}
                   <div className="rounded-xl bg-slate-50 p-3 space-y-1 text-xs">
                     <div className="flex justify-between"><span className="text-slate-500">Subtotal</span><span>{money(subtotal)}</span></div>
-                    {deliveryCharge > 0 && <div className="flex justify-between"><span className="text-slate-500">Delivery</span><span>{money(deliveryCharge)}</span></div>}
-                    {deliveryCharge === 0 && orderType === 'HOME_DELIVERY' && info && info.deliveryChargePaise > 0 && (
-                      <div className="flex justify-between text-green-600"><span>Delivery</span><span>FREE</span></div>
+                    {orderType === 'HOME_DELIVERY' && (
+                      quote?.isFree ? (
+                        <div className="flex justify-between text-green-600"><span>Delivery</span><span>FREE 🎉</span></div>
+                      ) : quote && !quote.isOutOfRange ? (
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Delivery ({quote.distanceKm} km)</span>
+                          <span>{money(quote.deliveryChargePaise)}</span>
+                        </div>
+                      ) : !quote && deliveryCharge > 0 ? (
+                        <div className="flex justify-between"><span className="text-slate-500">Delivery</span><span>{money(deliveryCharge)}</span></div>
+                      ) : null
                     )}
-                    <div className="flex justify-between font-bold text-sm border-t pt-1 mt-1"><span>Total</span><span className="text-[#C49A45]">{money(total)}</span></div>
+                    <div className="flex justify-between font-bold text-sm border-t pt-1 mt-1">
+                      <span>Total</span>
+                      <span className="text-[#C49A45]">{money(total)}</span>
+                    </div>
                   </div>
 
                   {orderError && <p className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-600">{orderError}</p>}
 
-                  <button onClick={handlePlaceOrder} disabled={placing}
+                  <button onClick={handlePlaceOrder} disabled={placing || quote?.isOutOfRange === true}
                     className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#C49A45] text-sm font-semibold text-white hover:bg-[#a07a2e] disabled:opacity-70 transition-colors">
                     {placing ? <><Loader2 className="h-4 w-4 animate-spin" />Placing order…</> : `Place Order · ${money(total)}`}
                   </button>

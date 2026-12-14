@@ -92,6 +92,13 @@ export async function getRestaurantInfo(): Promise<RestaurantInfo> {
   return d.data;
 }
 
+export async function getDeliveryQuote(latitude: number, longitude: number, subtotalPaise = 0): Promise<DeliveryQuote> {
+  const d = await memberFetch<{ data: DeliveryQuote }>('/api/public/delivery/quote', {
+    method: 'POST', body: JSON.stringify({ latitude, longitude, subtotalPaise }),
+  });
+  return d.data;
+}
+
 export async function getMyOrders(): Promise<OnlineOrder[]> {
   const d = await memberFetch<{ data: OnlineOrder[] }>('/api/public/orders/my');
   return d.data;
@@ -198,4 +205,14 @@ export interface Notification {
   _id: string; customerId: string; onlineOrderId: string;
   orderNumber: string; type: string; title: string; message: string;
   isRead: boolean; createdAt: string;
+}
+export interface DeliveryQuote {
+  distanceKm: number;
+  durationMinutes: number;
+  deliveryChargePaise: number;
+  isFree: boolean;
+  isOutOfRange: boolean;
+  routingSource: string;
+  pricingModel: string;
+  error?: string;
 }
