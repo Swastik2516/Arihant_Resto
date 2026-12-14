@@ -8,6 +8,7 @@ import { Bill } from '../models/Bill';
 import { Payment } from '../models/Payment';
 import { Customer } from '../models/Customer';
 import { RestaurantTable } from '../models/RestaurantTable';
+import { KitchenOrder } from '../models/KitchenOrder';
 import { getOrCreateSettings } from '../services/settingsService';
 import { nextInvoiceNumber } from '../services/sequenceService';
 import { currentFinancialYear, parseISTDateRange } from '../utils/dates';
@@ -151,13 +152,20 @@ router.post('/bills/:id/payments', asyncHandler(async (req: AuthRequest, res: Re
       bill.paymentStatus = bill.balancePaise === 0 ? 'PAID' : 'PARTIAL';
       bill.paymentMethod = bill.paidPaise >= bill.grandTotalPaise ? data.method : 'MIXED';
       await bill.save({ session });
-      await Order.findByIdAndUpdate(bill.orderId, {
-        paymentStatus: bill.paymentStatus,
-        status: bill.paymentStatus === 'PAID' ? 'COMPLETED' : 'SERVED',
-      }, { session });
-      if (bill.paymentStatus === 'PAID' && bill.tableNumber) {
-        await RestaurantTable.findOneAndUpdate({ tableNumber: bill.tableNumber }, {
-          status: 'AVAILABLE', $unset: { activeOrderId: 1, occupiedSince: 1 },
+      if (bill.paymentStatus === 'PAID') {
+        // Free the table
+        if (bill.tableNumber) {
+          await RestaurantTable.findOneAndUpdate({ tableNumber: bill.tableNumber }, {
+            status: 'AVAILABLE', $unset: { activeOrderId: 1, occupiedSince: 1 },
+          }, { session });
+        }
+        // Delete transient operational records — Bill is the permanent revenue record
+        await KitchenOrder.deleteMany({ orderId: bill.orderId }, { session });
+        await Payment.deleteMany({ billId: bill._id }, { session });
+        await Order.findByIdAndDelete(bill.orderId, { session });
+      } else {
+        await Order.findByIdAndUpdate(bill.orderId, {
+          paymentStatus: bill.paymentStatus, status: 'SERVED',
         }, { session });
       }
     }
@@ -193,14 +201,18 @@ router.post('/payments/:id/confirm', asyncHandler(async (req: AuthRequest, res: 
     bill.paymentMethod = bill.balancePaise === 0 ? 'UPI' : 'MIXED';
     await bill.save({ session });
 
-    await Order.findByIdAndUpdate(bill.orderId, {
-      paymentStatus: bill.paymentStatus,
-      status: bill.paymentStatus === 'PAID' ? 'COMPLETED' : 'SERVED',
-    }, { session });
-    if (bill.paymentStatus === 'PAID' && bill.tableNumber) {
-      await RestaurantTable.findOneAndUpdate({ tableNumber: bill.tableNumber }, {
-        status: 'AVAILABLE',
-        $unset: { activeOrderId: 1, occupiedSince: 1 },
+    if (bill.paymentStatus === 'PAID') {
+      if (bill.tableNumber) {
+        await RestaurantTable.findOneAndUpdate({ tableNumber: bill.tableNumber }, {
+          status: 'AVAILABLE', $unset: { activeOrderId: 1, occupiedSince: 1 },
+        }, { session });
+      }
+      await KitchenOrder.deleteMany({ orderId: bill.orderId }, { session });
+      await Payment.deleteMany({ billId: bill._id }, { session });
+      await Order.findByIdAndDelete(bill.orderId, { session });
+    } else {
+      await Order.findByIdAndUpdate(bill.orderId, {
+        paymentStatus: bill.paymentStatus, status: 'SERVED',
       }, { session });
     }
   });

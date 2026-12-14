@@ -9,7 +9,7 @@ import { Order } from '../models/Order';
 import { Payment } from '../models/Payment';
 import { RestaurantTable } from '../models/RestaurantTable';
 import { OnlineOrder } from '../models/OnlineOrder';
-import { startOfTodayIST, endOfTodayIST, startOfMonthIST, parseISTDateRange } from '../utils/dates';
+import { startOfTodayIST, endOfTodayIST, startOfMonthIST, parseISTDateRange, istIsoDate } from '../utils/dates';
 import { ok, paginated } from '../utils/response';
 
 const router = Router();
@@ -167,6 +167,108 @@ router.get('/reports', asyncHandler(async (req: AuthRequest, res: Response) => {
     expensesPaise: expenseTotal,
     netOperatingBalancePaise: revenue - expenseTotal - refunded,
   });
+}));
+
+// ── GET /api/expenses/daily-comparison (last N days earnings vs expenses) ────
+router.get('/expenses/daily-comparison', asyncHandler(async (req: AuthRequest, res: Response) => {
+  const days = Math.min(90, Math.max(7, Number(req.query.days) || 30));
+  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+  // Build array of day start/end boundaries for the last `days` days
+  const todayStart = startOfTodayIST();
+  const slots: { label: string; start: Date; end: Date }[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const start = new Date(todayStart.getTime() - i * 24 * 60 * 60 * 1000);
+    const end   = new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
+    const ist   = new Date(start.getTime() + IST_OFFSET_MS);
+    const label = `${String(ist.getUTCDate()).padStart(2,'0')}/${String(ist.getUTCMonth()+1).padStart(2,'0')}`;
+    slots.push({ label, start, end });
+  }
+
+  const rangeStart = slots[0].start;
+  const rangeEnd   = slots[slots.length - 1].end;
+
+  const [billAgg, onlineAgg, expenseAgg] = await Promise.all([
+    Bill.aggregate([
+      { $match: { createdAt: { $gte: rangeStart, $lte: rangeEnd }, status: { $in: ['FINAL','REFUNDED'] } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: { $add: ['$createdAt', IST_OFFSET_MS] } } }, total: { $sum: '$grandTotalPaise' } } },
+    ]),
+    OnlineOrder.aggregate([
+      { $match: { createdAt: { $gte: rangeStart, $lte: rangeEnd }, status: { $in: ['DELIVERED','COMPLETED'] } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: { $add: ['$createdAt', IST_OFFSET_MS] } } }, total: { $sum: '$grandTotalPaise' } } },
+    ]),
+    Expense.aggregate([
+      { $match: { date: { $gte: rangeStart, $lte: rangeEnd }, isCancelled: false } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: { $add: ['$date', IST_OFFSET_MS] } } }, total: { $sum: '$amountPaise' } } },
+    ]),
+  ]);
+
+  const billMap    = new Map<string, number>(billAgg.map((r: { _id: string; total: number }) => [r._id, r.total]));
+  const onlineMap  = new Map<string, number>(onlineAgg.map((r: { _id: string; total: number }) => [r._id, r.total]));
+  const expensesMap = new Map<string, number>(expenseAgg.map((r: { _id: string; total: number }) => [r._id, r.total]));
+
+  const result = slots.map(({ label, start }) => {
+    const ist  = new Date(start.getTime() + IST_OFFSET_MS);
+    const key  = `${ist.getUTCFullYear()}-${String(ist.getUTCMonth()+1).padStart(2,'0')}-${String(ist.getUTCDate()).padStart(2,'0')}`;
+    const earnings = (billMap.get(key) ?? 0) + (onlineMap.get(key) ?? 0);
+    const expenses = expensesMap.get(key) ?? 0;
+    return { label, earnings, expenses, net: earnings - expenses };
+  });
+
+  ok(res, result);
+}));
+
+// ── GET /api/expenses/monthly-profit (last N months earnings vs expenses) ────
+router.get('/expenses/monthly-profit', asyncHandler(async (req: AuthRequest, res: Response) => {
+  const months = Math.min(24, Math.max(3, Number(req.query.months) || 6));
+  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+  // Build month slots
+  const now = new Date();
+  const istNow = new Date(now.getTime() + IST_OFFSET_MS);
+  const slots: { label: string; key: string; start: Date; end: Date }[] = [];
+  for (let i = months - 1; i >= 0; i--) {
+    const y = istNow.getUTCFullYear();
+    const m = istNow.getUTCMonth() - i;
+    const d = new Date(Date.UTC(y, m, 1));
+    const monthStart = new Date(d.getTime() - IST_OFFSET_MS);
+    const monthEnd   = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - IST_OFFSET_MS - 1);
+    const label = d.toLocaleString('en-IN', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+    const key   = `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}`;
+    slots.push({ label, key, start: monthStart, end: monthEnd });
+  }
+
+  const rangeStart = slots[0].start;
+  const rangeEnd   = slots[slots.length - 1].end;
+
+  const [billAgg, onlineAgg, expenseAgg] = await Promise.all([
+    Bill.aggregate([
+      { $match: { createdAt: { $gte: rangeStart, $lte: rangeEnd }, status: { $in: ['FINAL','REFUNDED'] } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m', date: { $add: ['$createdAt', IST_OFFSET_MS] } } }, total: { $sum: '$grandTotalPaise' } } },
+    ]),
+    OnlineOrder.aggregate([
+      { $match: { createdAt: { $gte: rangeStart, $lte: rangeEnd }, status: { $in: ['DELIVERED','COMPLETED'] } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m', date: { $add: ['$createdAt', IST_OFFSET_MS] } } }, total: { $sum: '$grandTotalPaise' } } },
+    ]),
+    Expense.aggregate([
+      { $match: { date: { $gte: rangeStart, $lte: rangeEnd }, isCancelled: false } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m', date: { $add: ['$date', IST_OFFSET_MS] } } }, total: { $sum: '$amountPaise' } } },
+    ]),
+  ]);
+
+  const billMap    = new Map<string, number>(billAgg.map((r: { _id: string; total: number }) => [r._id, r.total]));
+  const onlineMap  = new Map<string, number>(onlineAgg.map((r: { _id: string; total: number }) => [r._id, r.total]));
+  const expMap     = new Map<string, number>(expenseAgg.map((r: { _id: string; total: number }) => [r._id, r.total]));
+
+  const result = slots.map(({ label, key }) => {
+    const posEarnings    = billMap.get(key) ?? 0;
+    const onlineEarnings = onlineMap.get(key) ?? 0;
+    const earnings       = posEarnings + onlineEarnings;
+    const expenses       = expMap.get(key) ?? 0;
+    return { label, posEarnings, onlineEarnings, earnings, expenses, profit: earnings - expenses };
+  });
+
+  ok(res, result);
 }));
 
 export default router;

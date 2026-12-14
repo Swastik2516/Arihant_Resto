@@ -131,6 +131,17 @@ router.patch('/:id/status', asyncHandler(async (req: AuthRequest, res: Response)
 
   await order.save();
 
+  // After terminal state: clean up stored data
+  if (['DELIVERED', 'COMPLETED'].includes(data.status)) {
+    // Keep the order as revenue record but strip heavy embedded data
+    await OnlineOrder.findByIdAndUpdate(order._id, {
+      $unset: { items: 1, deliveryAddress: 1, deliveryPricingSnapshot: 1 },
+    });
+  } else if (['REJECTED', 'CANCELLED'].includes(data.status)) {
+    // No revenue — delete entirely
+    await OnlineOrder.findByIdAndDelete(order._id);
+  }
+
   // Notify customer
   const notif = STATUS_NOTIFICATIONS[data.status as OnlineOrderStatus];
   if (notif && prev !== data.status) {

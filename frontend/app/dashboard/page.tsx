@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { IndianRupee, ShoppingBag, Banknote, Smartphone, CreditCard, Clock, Grid3X3, CheckCircle, TrendingUp, Wallet, PlusCircle, UtensilsCrossed, BarChart2, Receipt, ClipboardList, Star } from 'lucide-react';
+import { IndianRupee, ShoppingBag, Banknote, Smartphone, CreditCard, Clock, Grid3X3, CheckCircle, TrendingUp, Wallet, PlusCircle, UtensilsCrossed, BarChart2, Receipt, ClipboardList, Star, Globe } from 'lucide-react';
 import StatCard from '@/components/StatCard';
 import SectionCard from '@/components/SectionCard';
 import EmptyState from '@/components/EmptyState';
@@ -15,7 +15,8 @@ interface DashboardData {
   upiCollectionPaise: number; cardCollectionPaise: number; pendingOrders: number;
   completedOrders: number; cancelledOrders: number; occupiedTables: number;
   availableTables: number; monthlyRevenuePaise: number; todayExpensesPaise: number;
-  netOperatingBalancePaise: number; recentOrders: Array<{ orderNumber: string; status: string; grandTotalPaise: number }>;
+  netOperatingBalancePaise: number; onlinePendingOrders: number; onlineActiveOrders: number;
+  recentOrders: Array<{ orderNumber: string; status: string; grandTotalPaise: number }>;
   recentBills: Array<{ invoiceNumber: string; grandTotalPaise: number; paymentStatus: string }>;
 }
 
@@ -30,12 +31,12 @@ export default function DashboardPage() {
       .catch(e => setError(e instanceof Error ? e.message : 'Unable to load dashboard'));
   }, []);
   const quick = [
-    { label: 'New Order', href: '/dashboard/new-order', icon: PlusCircle },
-    { label: 'Food Menu', href: '/dashboard/food-menu', icon: UtensilsCrossed },
-    { label: 'Tables', href: '/dashboard/tables', icon: Grid3X3 },
-    { label: 'Bill History', href: '/dashboard/bill-history', icon: Receipt },
-    { label: 'Reports', href: '/dashboard/reports', icon: BarChart2 },
-    { label: 'Orders', href: '/dashboard/active-orders', icon: ClipboardList },
+    { label: 'New Order',     href: '/dashboard/new-order',     icon: PlusCircle },
+    { label: 'Food Menu',     href: '/dashboard/food-menu',     icon: UtensilsCrossed },
+    { label: 'Tables',        href: '/dashboard/tables',        icon: Grid3X3 },
+    { label: 'Online Orders', href: '/dashboard/online-orders', icon: Smartphone },
+    { label: 'Bill History',  href: '/dashboard/bill-history',  icon: Receipt },
+    { label: 'Reports',       href: '/dashboard/reports',       icon: BarChart2 },
   ];
   if (error) return <EmptyState icon={BarChart2} message={error} />;
   if (!data) return <div className="p-8 text-center text-sm opacity-60">Loading dashboard…</div>;
@@ -45,6 +46,7 @@ export default function DashboardPage() {
     ['Card Collection', money(data.cardCollectionPaise), CreditCard], ['Pending Orders', String(data.pendingOrders), Clock],
     ['Occupied Tables', String(data.occupiedTables), Grid3X3], ['Available Tables', String(data.availableTables), CheckCircle],
     ['Monthly Revenue', money(data.monthlyRevenuePaise), TrendingUp], ['Today\'s Expenses', money(data.todayExpensesPaise), Wallet],
+    ['Online Pending', String(data.onlinePendingOrders ?? 0), Globe], ['Online Active', String(data.onlineActiveOrders ?? 0), Smartphone],
   ] as const;
   return (
     <div className="space-y-6">

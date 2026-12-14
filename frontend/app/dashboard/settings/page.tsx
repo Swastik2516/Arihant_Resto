@@ -2,206 +2,344 @@
 
 import { useEffect, useState } from 'react';
 import { apiGet, apiPut, apiPost } from '@/lib/api';
-import { Loader2, Save, LockKeyhole } from 'lucide-react';
+import {
+  Save, LockKeyhole, Trash2, Eye, EyeOff, Loader2,
+  Store, Globe, CreditCard, UserRound,
+} from 'lucide-react';
 
 interface Settings {
-  restaurantName: string; tagline?: string; address?: string;
-  phone1?: string; phone2?: string; email?: string;
-  gstStatus: string; gstin?: string; gstRatePercent: number; taxMode: string;
+  restaurantName: string; tagline: string; address: string;
+  phone1: string; phone2: string; email: string;
+  gstStatus: string; gstin: string; gstRatePercent: number; taxMode: string;
   parcelChargeEnabled: boolean; parcelChargePerItem: number;
-  upiId?: string; upiMerchantName?: string;
+  upiId: string; upiMerchantName: string;
   invoicePrefix: string; invoiceFooter: string;
-  sections: string[]; paperSize: string;
-  // Online ordering
-  onlineOrderingEnabled: boolean;
-  deliveryEnabled: boolean; takeawayEnabled: boolean; dineInOnlineEnabled: boolean;
-  deliveryChargePaise: number; freeDeliveryAbovePaise: number; minimumOrderPaise: number;
+  onlineOrderingEnabled: boolean; deliveryEnabled: boolean;
+  takeawayEnabled: boolean; dineInOnlineEnabled: boolean;
+  deliveryChargePaise: number; freeDeliveryAbovePaise: number;
+  minimumOrderPaise: number;
   paymentMethodCOD: boolean; paymentMethodPayAtRestaurant: boolean; paymentMethodUPIOnDelivery: boolean;
 }
 
+interface ManagerData { _id: string; name: string; username: string; email?: string }
+
+const inp = 'h-10 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-[#C49A45] focus:ring-2 focus:ring-[#C49A45]/20';
+const toggle = (checked: boolean, onChange: () => void, label: string) => (
+  <label className="flex items-center gap-3 cursor-pointer select-none">
+    <button type="button" onClick={onChange}
+      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${checked ? 'bg-[#C49A45]' : 'bg-slate-200'}`}>
+      <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
+    </button>
+    <span className="text-sm text-slate-700">{label}</span>
+  </label>
+);
+
 export default function SettingsPage() {
   const [s, setS] = useState<Settings | null>(null);
+  const [manager, setManager] = useState<ManagerData | null>(null);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
-  const [password, setPassword] = useState({ currentPassword: '', newPassword: '' });
-  const [pwSaving, setPwSaving] = useState(false);
+
+  // Manager profile
+  const [mName, setMName] = useState('');
+  const [mUsername, setMUsername] = useState('');
+  const [mEmail, setMEmail] = useState('');
+  const [mProfileMsg, setMProfileMsg] = useState('');
+  const [mProfileErr, setMProfileErr] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Change password
+  const [curPw, setCurPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [pwMsg, setPwMsg] = useState('');
+  const [pwErr, setPwErr] = useState('');
+  const [savingPw, setSavingPw] = useState(false);
+
+  // Delete account
+  const [delPw, setDelPw] = useState('');
+  const [delErr, setDelErr] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [showDelConfirm, setShowDelConfirm] = useState(false);
 
   useEffect(() => {
-    apiGet<Settings>('/api/settings').then(setS).catch(e => setMessage(e instanceof Error ? e.message : 'Unable to load'));
+    apiGet<Settings>('/api/settings').then(d => setS(d)).catch(e => setErr(e instanceof Error ? e.message : 'Load failed'));
+    apiGet<{ manager: ManagerData }>('/api/auth/me').then(d => {
+      setManager(d.manager);
+      setMName(d.manager.name);
+      setMUsername(d.manager.username);
+      setMEmail(d.manager.email ?? '');
+    }).catch(() => {});
   }, []);
 
-  async function save() {
+  async function saveSettings() {
     if (!s) return;
-    setSaving(true); setMessage('');
-    try { await apiPut('/api/settings', s); setMessage('Settings saved successfully'); }
-    catch (e) { setMessage(e instanceof Error ? e.message : 'Save failed'); }
+    setMsg(''); setErr(''); setSaving(true);
+    try {
+      await apiPut('/api/settings', s);
+      setMsg('Settings saved successfully');
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Save failed'); }
     finally { setSaving(false); }
   }
 
-  async function changePassword() {
-    setPwMsg(''); setPwSaving(true);
+  async function saveProfile() {
+    setMProfileMsg(''); setMProfileErr(''); setSavingProfile(true);
     try {
-      await apiPost('/api/auth/change-password', password);
-      setPassword({ currentPassword: '', newPassword: '' });
-      setPwMsg('Password changed successfully');
-    } catch (e) { setPwMsg(e instanceof Error ? e.message : 'Change failed'); }
-    finally { setPwSaving(false); }
+      const res = await apiPut<{ manager: ManagerData }>('/api/auth/profile', {
+        name: mName.trim(), username: mUsername.trim(), email: mEmail.trim() || undefined,
+      });
+      setManager(res.manager);
+      setMProfileMsg('Profile updated');
+    } catch (e) { setMProfileErr(e instanceof Error ? e.message : 'Update failed'); }
+    finally { setSavingProfile(false); }
   }
 
-  if (!s) return <div className="p-8 text-center text-sm text-slate-400">{message || 'Loading settings…'}</div>;
+  async function changePassword() {
+    setPwMsg(''); setPwErr(''); setSavingPw(true);
+    try {
+      await apiPost('/api/auth/change-password', { currentPassword: curPw, newPassword: newPw });
+      setPwMsg('Password changed successfully');
+      setCurPw(''); setNewPw('');
+    } catch (e) { setPwErr(e instanceof Error ? e.message : 'Change failed'); }
+    finally { setSavingPw(false); }
+  }
 
-  const field = (key: keyof Settings, label: string, type = 'text') => (
-    <label key={key} className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-      {label}
-      <input type={type} value={(s[key] as string) ?? ''}
-        onChange={e => setS({ ...s, [key]: e.target.value })}
-        className="h-10 rounded-xl border border-slate-200 px-3 text-sm font-normal outline-none focus:border-[#C49A45]" />
-    </label>
+  async function deleteAccount() {
+    setDelErr(''); setDeleting(true);
+    try {
+      await fetch('/api/auth/account', {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        body: JSON.stringify({ password: delPw }),
+      });
+      window.location.href = '/login';
+    } catch (e) { setDelErr(e instanceof Error ? e.message : 'Delete failed'); setDeleting(false); }
+  }
+
+  if (!s) return (
+    <div className="flex justify-center py-16">
+      {err ? <p className="text-red-600 text-sm">{err}</p> : <Loader2 className="h-6 w-6 animate-spin text-[#C49A45]" />}
+    </div>
   );
 
-  const toggle = (key: keyof Settings, label: string) => (
-    <label key={key} className="flex items-center gap-3 cursor-pointer">
-      <div className={`relative h-6 w-11 rounded-full transition-colors ${s[key] ? 'bg-[#C49A45]' : 'bg-slate-200'}`}
-        onClick={() => setS({ ...s, [key]: !s[key] })}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${s[key] ? 'translate-x-5' : 'translate-x-0.5'}`} />
-      </div>
-      <span className="text-sm text-slate-700">{label}</span>
-    </label>
-  );
-
-  const paise = (key: keyof Settings, label: string) => (
-    <label key={key} className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-      {label}
-      <div className="relative">
-        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">₹</span>
-        <input type="number" min="0" value={Math.round((s[key] as number) / 100)}
-          onChange={e => setS({ ...s, [key]: Math.round(Number(e.target.value) * 100) })}
-          className="h-10 w-full rounded-xl border border-slate-200 pl-7 pr-3 text-sm font-normal outline-none focus:border-[#C49A45]" />
-      </div>
-    </label>
-  );
+  const set = (k: keyof Settings) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setS(prev => prev ? { ...prev, [k]: e.target.value } : prev);
+  const setNum = (k: keyof Settings) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setS(prev => prev ? { ...prev, [k]: Number(e.target.value) } : prev);
+  const setBool = (k: keyof Settings) => () =>
+    setS(prev => prev ? { ...prev, [k]: !prev[k as keyof Settings] } : prev);
 
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="max-w-3xl space-y-6">
       <h1 className="text-xl font-bold text-[#53351E]">Settings</h1>
 
-      {message && (
-        <div className={`rounded-xl border px-4 py-3 text-sm ${message.includes('success') ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-600'}`}>
-          {message}
-        </div>
-      )}
+      {msg && <p className="rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-700">{msg}</p>}
+      {err && <p className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">{err}</p>}
 
-      {/* Restaurant info */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-[#101418] mb-4">Restaurant Information</h2>
-        <div className="grid sm:grid-cols-2 gap-4">
-          {field('restaurantName', 'Restaurant Name')}
-          {field('tagline', 'Tagline')}
-          {field('address', 'Address')}
-          {field('phone1', 'Primary Phone', 'tel')}
-          {field('phone2', 'Secondary Phone', 'tel')}
-          {field('email', 'Email', 'email')}
+      {/* Restaurant Info */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="flex items-center gap-2 mb-1">
+          <Store className="h-5 w-5 text-[#C49A45]" />
+          <h2 className="font-semibold text-[#101418]">Restaurant Information</h2>
         </div>
-      </div>
-
-      {/* Online ordering */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-[#101418] mb-4">Online Ordering & Delivery</h2>
-        <div className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
-            {toggle('onlineOrderingEnabled', 'Enable online ordering')}
-            {toggle('deliveryEnabled', 'Enable home delivery')}
-            {toggle('takeawayEnabled', 'Enable takeaway')}
-            {toggle('dineInOnlineEnabled', 'Enable dine-in via online')}
-          </div>
-          <div className="grid sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
-            {paise('deliveryChargePaise', 'Delivery Charge')}
-            {paise('freeDeliveryAbovePaise', 'Free Delivery Above (0 = never free)')}
-            {paise('minimumOrderPaise', 'Minimum Order Amount')}
-          </div>
-          <div className="pt-2 border-t border-slate-100">
-            <p className="text-xs font-semibold text-slate-500 mb-3">PAYMENT METHODS</p>
-            <div className="grid sm:grid-cols-3 gap-4">
-              {toggle('paymentMethodCOD', 'Cash on Delivery')}
-              {toggle('paymentMethodPayAtRestaurant', 'Pay at Restaurant')}
-              {toggle('paymentMethodUPIOnDelivery', 'UPI on Delivery')}
+        <div className="grid sm:grid-cols-2 gap-3">
+          {([
+            ['restaurantName', 'Restaurant Name'],
+            ['tagline', 'Tagline'],
+            ['address', 'Address'],
+            ['phone1', 'Primary Phone'],
+            ['phone2', 'Secondary Phone'],
+            ['email', 'Email'],
+            ['upiId', 'UPI ID'],
+            ['upiMerchantName', 'UPI Merchant Name'],
+            ['invoicePrefix', 'Invoice Prefix'],
+            ['invoiceFooter', 'Invoice Footer'],
+          ] as [keyof Settings, string][]).map(([k, label]) => (
+            <div key={k}>
+              <label className="block text-xs font-medium text-slate-600 mb-1">{label}</label>
+              <input value={String(s[k] ?? '')} onChange={set(k)} className={inp} />
             </div>
-          </div>
+          ))}
         </div>
-      </div>
+      </section>
 
-      {/* Tax & billing */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-[#101418] mb-4">Tax & Billing</h2>
-        <div className="grid sm:grid-cols-2 gap-4">
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-            GST Status
-            <select value={s.gstStatus} onChange={e => setS({ ...s, gstStatus: e.target.value })}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-[#C49A45] bg-white">
+      {/* GST & Tax */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <h2 className="font-semibold text-[#101418]">GST & Tax</h2>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">GST Status</label>
+            <select value={s.gstStatus} onChange={set('gstStatus')} className={inp}>
               <option>UNCONFIRMED</option><option>REGISTERED</option><option>NOT_REGISTERED</option>
             </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-            GST Rate %
-            <input type="number" value={s.gstRatePercent} onChange={e => setS({ ...s, gstRatePercent: Number(e.target.value) })}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-[#C49A45]" />
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-            Tax Mode
-            <select value={s.taxMode} onChange={e => setS({ ...s, taxMode: e.target.value })}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-[#C49A45] bg-white">
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">GSTIN</label>
+            <input value={s.gstin} onChange={set('gstin')} className={inp} placeholder="15-char GSTIN" />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">GST Rate %</label>
+            <input type="number" value={s.gstRatePercent} onChange={setNum('gstRatePercent')} min={0} max={28} className={inp} />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Tax Mode</label>
+            <select value={s.taxMode} onChange={set('taxMode')} className={inp}>
               <option>INCLUSIVE</option><option>EXCLUSIVE</option>
             </select>
-          </label>
-          {field('gstin', 'GSTIN')}
-          {field('invoicePrefix', 'Invoice Prefix')}
-          {field('invoiceFooter', 'Invoice Footer')}
-          {field('upiId', 'UPI ID')}
-          {field('upiMerchantName', 'UPI Merchant Name')}
-          <label className="flex items-center gap-3 cursor-pointer sm:col-span-2">
-            <input type="checkbox" checked={s.parcelChargeEnabled}
-              onChange={e => setS({ ...s, parcelChargeEnabled: e.target.checked })} />
-            <span className="text-sm text-slate-700">Enable parcel charge per dish</span>
-          </label>
+          </div>
         </div>
-      </div>
+        <div className="flex items-center gap-3">
+          {toggle(s.parcelChargeEnabled, setBool('parcelChargeEnabled'), 'Enable parcel charge per item')}
+          {s.parcelChargeEnabled && (
+            <input type="number" value={s.parcelChargePerItem} onChange={setNum('parcelChargePerItem')}
+              placeholder="Paise per item" className="h-9 w-36 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-[#C49A45]" />
+          )}
+        </div>
+      </section>
 
-      <button onClick={save} disabled={saving}
+      {/* Online Ordering */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="flex items-center gap-2 mb-1">
+          <Globe className="h-5 w-5 text-[#C49A45]" />
+          <h2 className="font-semibold text-[#101418]">Online Ordering</h2>
+        </div>
+        <div className="space-y-3">
+          {toggle(s.onlineOrderingEnabled, setBool('onlineOrderingEnabled'), 'Enable online ordering')}
+          {toggle(s.deliveryEnabled, setBool('deliveryEnabled'), 'Enable home delivery')}
+          {toggle(s.takeawayEnabled, setBool('takeawayEnabled'), 'Enable takeaway')}
+          {toggle(s.dineInOnlineEnabled, setBool('dineInOnlineEnabled'), 'Enable dine-in via online')}
+        </div>
+        <div className="grid sm:grid-cols-3 gap-3 pt-2">
+          {([
+            ['deliveryChargePaise', 'Delivery Charge (paise)'],
+            ['freeDeliveryAbovePaise', 'Free Delivery Above (paise, 0=never)'],
+            ['minimumOrderPaise', 'Minimum Order (paise)'],
+          ] as [keyof Settings, string][]).map(([k, label]) => (
+            <div key={k}>
+              <label className="block text-xs font-medium text-slate-600 mb-1">{label}</label>
+              <input type="number" value={Number(s[k])} onChange={setNum(k)} min={0} className={inp} />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Payment Methods */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+        <div className="flex items-center gap-2 mb-1">
+          <CreditCard className="h-5 w-5 text-[#C49A45]" />
+          <h2 className="font-semibold text-[#101418]">Online Payment Methods</h2>
+        </div>
+        {toggle(s.paymentMethodCOD, setBool('paymentMethodCOD'), 'Cash on Delivery')}
+        {toggle(s.paymentMethodPayAtRestaurant, setBool('paymentMethodPayAtRestaurant'), 'Pay at Restaurant')}
+        {toggle(s.paymentMethodUPIOnDelivery, setBool('paymentMethodUPIOnDelivery'), 'UPI on Delivery')}
+      </section>
+
+      <button onClick={saveSettings} disabled={saving}
         className="flex items-center gap-2 rounded-xl bg-[#C49A45] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#a07a2e] disabled:opacity-70 transition-colors">
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-        Save Settings
+        Save All Settings
       </button>
 
-      {/* Change password */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-center gap-2 mb-4">
+      {/* Manager Account */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="flex items-center gap-2 mb-1">
+          <UserRound className="h-5 w-5 text-[#C49A45]" />
+          <h2 className="font-semibold text-[#101418]">Manager Account</h2>
+          {manager && <span className="text-xs text-slate-400">({manager.username})</span>}
+        </div>
+        <div className="grid sm:grid-cols-3 gap-3">
+          {[
+            { label: 'Full Name', val: mName, set: setMName },
+            { label: 'Username', val: mUsername, set: setMUsername },
+            { label: 'Email (optional)', val: mEmail, set: setMEmail },
+          ].map(({ label, val, set: setFn }) => (
+            <div key={label}>
+              <label className="block text-xs font-medium text-slate-600 mb-1">{label}</label>
+              <input value={val} onChange={e => setFn(e.target.value)} className={inp} />
+            </div>
+          ))}
+        </div>
+        {mProfileErr && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{mProfileErr}</p>}
+        {mProfileMsg && <p className="text-xs text-green-600 bg-green-50 rounded-lg px-3 py-2">{mProfileMsg}</p>}
+        <button onClick={saveProfile} disabled={savingProfile}
+          className="flex items-center gap-2 rounded-xl bg-[#101418] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1e2a38] disabled:opacity-70 transition-colors">
+          {savingProfile ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          Update Profile
+        </button>
+      </section>
+
+      {/* Change Password */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="flex items-center gap-2 mb-1">
           <LockKeyhole className="h-5 w-5 text-[#C49A45]" />
           <h2 className="font-semibold text-[#101418]">Change Password</h2>
         </div>
-        <div className="grid sm:grid-cols-2 gap-4">
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-            Current Password
-            <input type="password" value={password.currentPassword}
-              onChange={e => setPassword({ ...password, currentPassword: e.target.value })}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-[#C49A45]" />
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-            New Password
-            <input type="password" value={password.newPassword}
-              onChange={e => setPassword({ ...password, newPassword: e.target.value })}
-              className="h-10 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-[#C49A45]" />
-          </label>
+        <div className="grid sm:grid-cols-2 gap-3">
+          {[
+            { id: 'cpw', label: 'Current Password', val: curPw, set: setCurPw, auto: 'current-password' },
+            { id: 'npw', label: 'New Password',     val: newPw, set: setNewPw, auto: 'new-password' },
+          ].map(({ id, label, val, set: setFn, auto }) => (
+            <div key={id}>
+              <label className="block text-xs font-medium text-slate-600 mb-1">{label}</label>
+              <div className="relative">
+                <input type={showPw ? 'text' : 'password'} autoComplete={auto}
+                  value={val} onChange={e => setFn(e.target.value)} className={`${inp} pr-10`} />
+                <button type="button" onClick={() => setShowPw(v => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                  {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
-        {pwMsg && (
-          <p className={`mt-3 rounded-lg px-3 py-2 text-sm ${pwMsg.includes('success') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'}`}>{pwMsg}</p>
-        )}
-        <button onClick={changePassword} disabled={pwSaving}
-          className="mt-4 flex items-center gap-2 rounded-xl bg-[#101418] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1e2a38] disabled:opacity-70 transition-colors">
-          {pwSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
+        {pwErr && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{pwErr}</p>}
+        {pwMsg && <p className="text-xs text-green-600 bg-green-50 rounded-lg px-3 py-2">{pwMsg}</p>}
+        <button onClick={changePassword} disabled={savingPw}
+          className="flex items-center gap-2 rounded-xl bg-[#956B20] px-4 py-2 text-sm font-semibold text-white hover:bg-[#7a5519] disabled:opacity-70 transition-colors">
+          {savingPw ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
           Change Password
         </button>
-      </div>
+      </section>
+
+      {/* Delete Manager Account */}
+      <section className="rounded-xl border border-red-200 bg-white p-5 shadow-sm space-y-3">
+        <div className="flex items-center gap-2">
+          <Trash2 className="h-5 w-5 text-red-500" />
+          <h2 className="font-semibold text-red-600">Delete Manager Account</h2>
+        </div>
+        <p className="text-xs text-slate-500">
+          Permanently deletes the manager account and revokes all active sessions.
+          All restaurant data (orders, bills, menu) is preserved.
+          A new account can only be created via the secure CLI tool.
+        </p>
+        {!showDelConfirm ? (
+          <button onClick={() => setShowDelConfirm(true)}
+            className="rounded-xl border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors">
+            Delete Manager Account
+          </button>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm font-medium text-red-600">Enter your password to confirm:</p>
+            <input type="password" value={delPw} onChange={e => setDelPw(e.target.value)}
+              placeholder="Your current password" disabled={deleting}
+              className="h-10 w-full max-w-xs rounded-xl border border-red-200 px-3 text-sm outline-none focus:border-red-400 disabled:opacity-60" />
+            {delErr && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{delErr}</p>}
+            <div className="flex gap-2">
+              <button onClick={deleteAccount} disabled={deleting}
+                className="flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-70 transition-colors">
+                {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                Confirm Delete
+              </button>
+              <button onClick={() => { setShowDelConfirm(false); setDelPw(''); setDelErr(''); }}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

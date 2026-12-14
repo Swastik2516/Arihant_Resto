@@ -44,7 +44,7 @@ export default function LoginPage() {
 
         <div className="my-6 border-t border-[#DEDAD1]" />
 
-        <h2 className="mb-5 text-center text-2xl font-semibold text-brand-ink">Manager Login</h2>
+        <h2 className="mb-5 text-center text-2xl font-semibold text-brand-ink">Staff Login</h2>
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label htmlFor="username" className="mb-2 block text-sm font-medium text-slate-700">Username</label>
@@ -101,7 +101,7 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="mt-4 text-center text-sm text-slate-600">Secure manager access</p>
+        <p className="mt-4 text-center text-sm text-slate-600">Secure staff access · <a href="/" className="text-brand-gold hover:underline">← Home</a></p>
       </section>
     </main>
   );

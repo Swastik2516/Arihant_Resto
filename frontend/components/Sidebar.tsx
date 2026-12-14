@@ -6,9 +6,9 @@ import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, PlusCircle, ClipboardList, UtensilsCrossed,
-  Grid3X3, Receipt, BarChart2, Wallet,
+  Grid3X3, BarChart2, Wallet,
   Settings, LogOut, ChevronLeft, ChevronRight, Loader2, X, Menu,
-  Smartphone, Users,
+  Smartphone,
 } from 'lucide-react';
 import { apiLogout } from '@/lib/api';
 
@@ -18,11 +18,8 @@ const NAV = [
   { label: 'Active Orders',  href: '/dashboard/active-orders', icon: ClipboardList },
   { label: 'Food Menu',      href: '/dashboard/food-menu',     icon: UtensilsCrossed },
   { label: 'Tables',         href: '/dashboard/tables',        icon: Grid3X3 },
-  { label: 'Billing',        href: '/dashboard/billing',       icon: Receipt },
-  { label: 'Bill History',   href: '/dashboard/bill-history',  icon: Receipt },
   { label: 'Sales Reports',  href: '/dashboard/reports',       icon: BarChart2 },
   { label: 'Online Orders',  href: '/dashboard/online-orders', icon: Smartphone },
-  { label: 'Customers',      href: '/dashboard/customers',     icon: Users },
   { label: 'Expenses',       href: '/dashboard/expenses',      icon: Wallet },
   { label: 'Settings',       href: '/dashboard/settings',      icon: Settings },
 ];
