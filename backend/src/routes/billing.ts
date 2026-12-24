@@ -115,10 +115,9 @@ router.post('/bills', asyncHandler(async (req: AuthRequest, res: Response) => {
     isNewBill = true;
   });
   session.endSession();
-  // Queue print job AFTER transaction commits — PrintJob.create must not run
-  // inside the transaction because it would be invisible to the session-less
-  // MongoDB write and could fail silently on Atlas replica sets.
-  if (isNewBill && bill && printSettings) {
+  // Queue print job AFTER transaction commits — only when using the local print service.
+  // In browser mode (PRINT_MODE=browser) the frontend handles printing via window.print().
+  if (isNewBill && bill && printSettings && process.env.PRINT_MODE !== 'browser') {
     try {
       await PrintJob.create({
         type: 'BILL',
@@ -259,20 +258,22 @@ router.post('/bills/:id/cancel', asyncHandler(async (req: AuthRequest, res: Resp
 router.post('/bills/:id/reprint', asyncHandler(async (req: AuthRequest, res: Response) => {
   const bill = await Bill.findByIdAndUpdate(req.params.id, { $inc: { reprintCount: 1 } }, { returnDocument: 'after' });
   if (!bill) throw new AppError('Bill not found', 404);
-  // Queue a duplicate-copy print job
-  try {
-    const settings = await getOrCreateSettings();
-    await PrintJob.create({
-      type: 'BILL',
-      referenceId: String(bill._id),
-      referenceNumber: bill.invoiceNumber,
-      printerName: settings.printerName || '',
-      copies: 1,
-      content: formatBillReceipt(bill, settings, true),
-      status: 'QUEUED',
-      createdBy: req.manager!.id,
-    });
-  } catch { /* non-fatal */ }
+  // Queue a duplicate-copy print job only when using the local print service
+  if (process.env.PRINT_MODE !== 'browser') {
+    try {
+      const settings = await getOrCreateSettings();
+      await PrintJob.create({
+        type: 'BILL',
+        referenceId: String(bill._id),
+        referenceNumber: bill.invoiceNumber,
+        printerName: settings.printerName || '',
+        copies: 1,
+        content: formatBillReceipt(bill, settings, true),
+        status: 'QUEUED',
+        createdBy: req.manager!.id,
+      });
+    } catch { /* non-fatal */ }
+  }
   ok(res, bill);
 }));
 

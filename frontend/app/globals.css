@@ -61,9 +61,132 @@
   }
 }
 
+/* ── Print styles ─────────────────────────────────────────────────────────── */
+
+/* Receipt containers are invisible on screen */
+[data-print-only] {
+  display: none !important;
+}
+
 @media print {
-  html,
-  body {
-    background: #fff;
+  /*
+   * Strategy: make the entire dashboard-shell invisible (visibility:hidden
+   * preserves layout/stacking context so fixed children remain renderable),
+   * then restore visibility only on the receipt overlay.
+   *
+   * We cannot use display:none on a parent because it would also hide
+   * position:fixed children nested inside it.
+   */
+  .dashboard-shell {
+    visibility: hidden !important;
   }
+
+  /* The receipt wrapper and everything inside it must be visible */
+  [data-print-only],
+  [data-print-only] * {
+    visibility: visible !important;
+  }
+
+  html, body {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /*
+   * @page margin:0 — let the printer driver use its configured paper size
+   * (80mm roll on the Shreyans SRS89C-U / Generic Text Only driver).
+   * Do NOT specify a CSS page size here; 80mm auto is not universally
+   * supported and overrides the driver's paper tray selection.
+   */
+  @page { margin: 0; }
+
+  /* Receipt overlay — fixed so it sits above the hidden shell */
+  [data-print-only] {
+    display: block !important;
+    position: fixed !important;
+    inset: 0;
+    background: #fff;
+    z-index: 9999;
+  }
+
+  /* ── Thermal receipt (80mm) ───────────────────────────────────────────── */
+  .kot-receipt,
+  .bill-receipt {
+    width: 72mm;          /* 80mm paper − ~4mm margins each side */
+    margin: 0;
+    padding: 2mm 0;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 10pt;
+    color: #000;
+    background: #fff;
+    line-height: 1.35;
+  }
+
+  /* Dividers */
+  .receipt-divider-eq::before { content: '=========================================='; display: block; }
+  .receipt-divider::before    { content: '------------------------------------------'; display: block; }
+
+  /* Alignment helpers */
+  .receipt-center  { text-align: center; display: block; }
+  .receipt-bold    { font-weight: bold; }
+  .receipt-large   { font-size: 11pt; }
+  .receipt-small   { font-size: 8.5pt; }
+
+  /* Two-column row */
+  .receipt-row {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  /* Meta key-value table */
+  .receipt-meta {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+  }
+  .receipt-meta td:first-child {
+    width: 38%;
+    padding-right: 4px;
+  }
+  .receipt-meta td:last-child {
+    width: 62%;
+    word-break: break-word;
+  }
+
+  /* Items table */
+  .receipt-items {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+  }
+  .receipt-items th,
+  .receipt-items td { padding: 1px 0; vertical-align: top; }
+  .receipt-items .item-name { width: 52%; word-break: break-word; }
+  .receipt-items .item-num  { width: 16%; text-align: right; }
+  .receipt-items thead th   { font-weight: bold; border-bottom: 1px solid #000; }
+
+  /* Summary table */
+  .receipt-summary {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+  }
+  .receipt-summary td:first-child { width: 60%; }
+  .receipt-summary td:last-child  { width: 40%; text-align: right; }
+
+  /* KOT item rows */
+  .kot-item { margin: 1px 0; }
+  .kot-item-row {
+    display: flex;
+    justify-content: space-between;
+  }
+  .kot-item-name { flex: 1; word-break: break-word; padding-right: 4px; }
+  .kot-item-qty  { white-space: nowrap; font-weight: bold; }
+  .kot-item-note { font-size: 8.5pt; padding-left: 4mm; font-style: italic; margin: 0; }
+
+  /* Prevent rows splitting across pages */
+  .kot-item,
+  .receipt-items tr { page-break-inside: avoid; break-inside: avoid; }
 }

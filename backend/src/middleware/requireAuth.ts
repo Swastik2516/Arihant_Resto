@@ -57,6 +57,15 @@ export async function requireServiceOrAuth(
 ): Promise<void> {
   const serviceToken = process.env.PRINT_SERVICE_TOKEN;
   const provided = req.headers['x-service-token'];
+
+  if (!serviceToken) {
+    console.warn('[auth] requireServiceOrAuth: PRINT_SERVICE_TOKEN env var is not set — service token auth disabled, falling back to cookie auth');
+  } else if (!provided) {
+    console.warn('[auth] requireServiceOrAuth: X-Service-Token header missing in request');
+  } else if (provided !== serviceToken) {
+    console.warn('[auth] requireServiceOrAuth: X-Service-Token header present but does not match configured token');
+  }
+
   if (serviceToken && provided && provided === serviceToken) {
     req.manager = { id: 'print-service', username: 'print-service', role: 'SERVICE' };
     next();

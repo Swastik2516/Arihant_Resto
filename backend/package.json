@@ -14,7 +14,9 @@
     "seed:manager": "tsx scripts/seedManager.ts",
     "create:manager": "tsx scripts/createManager.ts",
     "seed:tables": "tsx scripts/seedTables.ts",
-    "seed:menu": "tsx scripts/seedMenu.ts"
+    "seed:menu": "tsx scripts/seedMenu.ts",
+    "test:print:auth": "tsx scripts/testPrintAuth.ts",
+    "diag:print": "tsx scripts/diagPrintService.ts"
   },
   "keywords": [],
   "type": "commonjs",

@@ -230,21 +230,23 @@ router.post('/orders/:id/kot', asyncHandler(async (req: AuthRequest, res: Respon
   for (const item of newItems) item.kotSentQty = item.quantity;
   order.status = order.status === 'PENDING' ? 'CONFIRMED' : order.status;
   await order.save();
-  // Auto-create print job — non-fatal if it fails
-  try {
-    const settings = await getOrCreateSettings();
-    await PrintJob.create({
-      type: 'KOT',
-      referenceId: String(kot._id),
-      referenceNumber: kot.kotNumber,
-      printerName: settings.printerName || '',
-      copies: settings.kotCopies || 1,
-      content: formatKotReceipt(kot, isAdditional),
-      status: 'QUEUED',
-      createdBy: req.manager!.id,
-    });
-  } catch { /* print job failure must not block the KOT response */ }
-  ok(res, { ...kot.toObject(), printQueued: true }, 201);
+  // Auto-create print job only when using the local print service
+  if (process.env.PRINT_MODE !== 'browser') {
+    try {
+      const settings = await getOrCreateSettings();
+      await PrintJob.create({
+        type: 'KOT',
+        referenceId: String(kot._id),
+        referenceNumber: kot.kotNumber,
+        printerName: settings.printerName || '',
+        copies: settings.kotCopies || 1,
+        content: formatKotReceipt(kot, isAdditional),
+        status: 'QUEUED',
+        createdBy: req.manager!.id,
+      });
+    } catch { /* print job failure must not block the KOT response */ }
+  }
+  ok(res, { ...kot.toObject(), printQueued: process.env.PRINT_MODE !== 'browser' }, 201);
 }));
 
 router.get('/kots', asyncHandler(async (_req: AuthRequest, res: Response) => {
