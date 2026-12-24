@@ -1,28 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
-import PrintableBill, { type BillData } from '@/components/printing/PrintableBill';
+import { type BillData } from '@/components/printing/PrintableBill';
+import { useThermalPrint } from '@/hooks/useThermalPrint';
 
 export default function BillHistoryPage() {
   const [bills, setBills] = useState<BillData[]>([]);
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [billToPrint, setBillToPrint] = useState<BillData | null>(null);
-  const printPendingRef = useRef(false);
-
-  useEffect(() => {
-    if (!billToPrint || printPendingRef.current) return;
-    printPendingRef.current = true;
-    const id = requestAnimationFrame(() => {
-      window.print();
-      setBillToPrint(null);
-      printPendingRef.current = false;
-    });
-    return () => cancelAnimationFrame(id);
-  }, [billToPrint]);
+  const { printBill, portal } = useThermalPrint();
 
   async function load() {
     try {
@@ -42,7 +31,7 @@ export default function BillHistoryPage() {
       const fullBill = updated.items?.length
         ? updated
         : await apiGet<BillData>(`/api/bills/${bill._id}`);
-      setBillToPrint(fullBill);
+      printBill(fullBill, true);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Reprint failed');
     } finally {
@@ -52,11 +41,7 @@ export default function BillHistoryPage() {
 
   return (
     <>
-      {billToPrint && (
-        <div data-print-only>
-          <PrintableBill bill={billToPrint} isDuplicate={true} />
-        </div>
-      )}
+      {portal}
 
       <div className="space-y-4">
         <h1 className="text-xl font-bold text-brand-ink">Bill History</h1>

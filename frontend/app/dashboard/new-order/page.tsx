@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
-import PrintableKOT, { type KotData } from '@/components/printing/PrintableKOT';
-import PrintableBill, { type BillData } from '@/components/printing/PrintableBill';
+import { type KotData } from '@/components/printing/PrintableKOT';
+import { type BillData } from '@/components/printing/PrintableBill';
+import { useThermalPrint } from '@/hooks/useThermalPrint';
 
 interface Category { _id: string; name: string }
 interface FoodItem {
@@ -51,40 +52,6 @@ const getUnitPrice = (item: FoodItem, variantName: string) =>
   item.variants?.find(v => v.name.toLocaleLowerCase() === variantName.toLocaleLowerCase())?.pricePaise ??
   (variantName === 'HALF' && item.halfPricePaise != null ? item.halfPricePaise : item.pricePaise);
 
-// ── usePrint hook ─────────────────────────────────────────────────────────────
-// Sets printData, waits one animation frame for React to render the hidden
-// receipt, then calls window.print(). Clears printData after the dialog closes.
-function usePrint() {
-  const [kotToPrint, setKotToPrint] = useState<{ kot: KotData; isAdditional: boolean } | null>(null);
-  const [billToPrint, setBillToPrint] = useState<{ bill: BillData; isDuplicate: boolean } | null>(null);
-  const pendingRef = useRef<'kot' | 'bill' | null>(null);
-
-  // When kotToPrint or billToPrint is set, wait for render then print
-  useEffect(() => {
-    if (!kotToPrint && !billToPrint) return;
-    const id = requestAnimationFrame(() => {
-      window.print();
-      // Clear after print dialog closes (synchronous in most browsers)
-      setKotToPrint(null);
-      setBillToPrint(null);
-      pendingRef.current = null;
-    });
-    return () => cancelAnimationFrame(id);
-  }, [kotToPrint, billToPrint]);
-
-  const printKot = useCallback((kot: KotData, isAdditional: boolean) => {
-    pendingRef.current = 'kot';
-    setKotToPrint({ kot, isAdditional });
-  }, []);
-
-  const printBill = useCallback((bill: BillData, isDuplicate = false) => {
-    pendingRef.current = 'bill';
-    setBillToPrint({ bill, isDuplicate });
-  }, []);
-
-  return { kotToPrint, billToPrint, printKot, printBill };
-}
-
 export default function NewOrderPage() {
   const [items, setItems] = useState<FoodItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -101,7 +68,7 @@ export default function NewOrderPage() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const { kotToPrint, billToPrint, printKot, printBill } = usePrint();
+  const { printKot, printBill, portal } = useThermalPrint();
 
   useEffect(() => {
     let active = true;
@@ -257,18 +224,7 @@ export default function NewOrderPage() {
 
   return (
     <>
-      {/* ── Hidden print overlays ─────────────────────────────────────────── */}
-      {kotToPrint && (
-        <div data-print-only>
-          <PrintableKOT kot={kotToPrint.kot} isAdditional={kotToPrint.isAdditional} />
-        </div>
-      )}
-      {billToPrint && (
-        <div data-print-only>
-          <PrintableBill bill={billToPrint.bill} isDuplicate={billToPrint.isDuplicate} />
-        </div>
-      )}
-
+      {portal}
       {/* ── Page content ─────────────────────────────────────────────────── */}
       <div className="space-y-5">
         <div>

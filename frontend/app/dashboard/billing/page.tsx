@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
-import PrintableBill, { type BillData } from '@/components/printing/PrintableBill';
+import { type BillData } from '@/components/printing/PrintableBill';
+import { useThermalPrint } from '@/hooks/useThermalPrint';
 
 interface Payment {
   _id: string;
@@ -25,20 +26,7 @@ export default function BillingPage() {
   const [confirmReference, setConfirmReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [billToPrint, setBillToPrint] = useState<{ bill: BillData; isDuplicate: boolean } | null>(null);
-  const printPendingRef = useRef(false);
-
-  // Trigger window.print() after React renders the receipt overlay
-  useEffect(() => {
-    if (!billToPrint || printPendingRef.current) return;
-    printPendingRef.current = true;
-    const id = requestAnimationFrame(() => {
-      window.print();
-      setBillToPrint(null);
-      printPendingRef.current = false;
-    });
-    return () => cancelAnimationFrame(id);
-  }, [billToPrint]);
+  const { printBill, portal } = useThermalPrint();
 
   async function loadBills() {
     try {
@@ -133,7 +121,7 @@ export default function BillingPage() {
         ? updated
         : await apiGet<BillData>(`/api/bills/${bill._id}`);
       setMessage(`Reprinting ${fullBill.invoiceNumber}…`);
-      setBillToPrint({ bill: fullBill, isDuplicate: true });
+      printBill(fullBill, true);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Reprint failed');
     } finally {
@@ -146,12 +134,7 @@ export default function BillingPage() {
 
   return (
     <>
-      {/* Hidden print overlay */}
-      {billToPrint && (
-        <div data-print-only>
-          <PrintableBill bill={billToPrint.bill} isDuplicate={billToPrint.isDuplicate} />
-        </div>
-      )}
+      {portal}
 
       <div className="space-y-5">
         <div>
