@@ -176,12 +176,13 @@ export default function NewOrderPage() {
       }
 
       if (sendToKitchen && order) {
-        await apiPost(`/api/orders/${order._id}/kot`, {});
+        const kot = await apiPost<{ kotNumber: string; printQueued: boolean }>(`/api/orders/${order._id}/kot`, {});
         order = await apiGet<ExistingOrder>(`/api/orders/${order._id}`);
         setCurrentOrder(order);
+        setMessage(`${kot.kotNumber} sent to kitchen${kot.printQueued ? ' · Printing…' : ' · Printer offline — job queued'}.`);
+      } else {
+        setMessage(currentOrder ? `${order.orderNumber} updated.` : `${order.orderNumber} saved.`);
       }
-      setCart([]);
-      setMessage(sendToKitchen ? `${order.orderNumber} sent to kitchen.` : `${order.orderNumber} saved.`);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Unable to save order');
     }
@@ -193,7 +194,10 @@ export default function NewOrderPage() {
       return;
     }
     try {
-      const bill = await apiPost<{ invoiceNumber: string }>('/api/bills', { orderId: currentOrder._id });
+      const bill = await apiPost<{ _id: string; invoiceNumber: string }>('/api/bills', {
+        orderId: currentOrder._id,
+        idempotencyKey: `bill-${currentOrder._id}`,
+      });
       router.push(`/dashboard/billing?invoice=${encodeURIComponent(bill.invoiceNumber)}`);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Unable to generate bill');

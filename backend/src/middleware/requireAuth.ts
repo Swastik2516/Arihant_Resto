@@ -45,3 +45,22 @@ export async function requireAuth(
   req.manager = { id: payload.sub, username: payload.username, role: payload.role };
   next();
 }
+
+/**
+ * Accepts either a valid manager session cookie OR the X-Service-Token header.
+ * Used by print-service status-update endpoints — never called from the frontend.
+ */
+export async function requireServiceOrAuth(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  const serviceToken = process.env.PRINT_SERVICE_TOKEN;
+  const provided = req.headers['x-service-token'];
+  if (serviceToken && provided && provided === serviceToken) {
+    req.manager = { id: 'print-service', username: 'print-service', role: 'SERVICE' };
+    next();
+    return;
+  }
+  return requireAuth(req, res, next);
+}

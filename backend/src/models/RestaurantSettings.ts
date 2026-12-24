@@ -50,6 +50,11 @@ export interface IRestaurantSettings extends Document {
   sections: string[];
   openingTime?: string;
   closingTime?: string;
+  // Printer
+  printerName: string;
+  paperWidthMm: number;
+  kotCopies: number;
+  billCopies: number;
   updatedAt: Date;
 }
 
@@ -109,6 +114,10 @@ const SettingsSchema = new Schema<IRestaurantSettings>(
     sections:            { type: [String], default: ['Ground Floor'] },
     openingTime:         { type: String, default: '' },
     closingTime:         { type: String, default: '' },
+    printerName:         { type: String, default: '' },
+    paperWidthMm:        { type: Number, default: 80 },
+    kotCopies:           { type: Number, default: 1, min: 1, max: 5 },
+    billCopies:          { type: Number, default: 1, min: 1, max: 5 },
   },
   { timestamps: true }
 );

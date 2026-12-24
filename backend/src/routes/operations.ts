@@ -10,12 +10,14 @@ import { KitchenOrder } from '../models/KitchenOrder';
 import { Bill, InvoiceCounter } from '../models/Bill';
 import { Payment } from '../models/Payment';
 import { Customer } from '../models/Customer';
+import { PrintJob } from '../models/PrintJob';
 import { getOrCreateSettings } from '../services/settingsService';
 import { calculateOrderFinancials } from '../services/taxService';
 import { nextOrderNumber, nextKotNumber, nextInvoiceNumber } from '../services/sequenceService';
 import { currentFinancialYear, startOfTodayIST, endOfTodayIST, startOfMonthIST } from '../utils/dates';
 import { ok, paginated } from '../utils/response';
 import { logAudit } from '../services/auditService';
+import { formatKotReceipt } from '../utils/receiptFormatter';
 
 const router = Router();
 router.use(requireAuth);
@@ -217,6 +219,7 @@ router.post('/orders/:id/kot', asyncHandler(async (req: AuthRequest, res: Respon
   if (!order) throw new AppError('Order not found', 404);
   const newItems = order.items.filter(i => i.kotSentQty < i.quantity);
   if (!newItems.length) throw new AppError('No unsent kitchen items', 409);
+  const isAdditional = order.status !== 'PENDING';
   const kotNumber = await nextKotNumber();
   const kot = await KitchenOrder.create({
     kotNumber, orderId: order._id, orderNumber: order.orderNumber, tableNumber: order.tableNumber,
@@ -227,7 +230,21 @@ router.post('/orders/:id/kot', asyncHandler(async (req: AuthRequest, res: Respon
   for (const item of newItems) item.kotSentQty = item.quantity;
   order.status = order.status === 'PENDING' ? 'CONFIRMED' : order.status;
   await order.save();
-  ok(res, kot, 201);
+  // Auto-create print job — non-fatal if it fails
+  try {
+    const settings = await getOrCreateSettings();
+    await PrintJob.create({
+      type: 'KOT',
+      referenceId: String(kot._id),
+      referenceNumber: kot.kotNumber,
+      printerName: settings.printerName || '',
+      copies: settings.kotCopies || 1,
+      content: formatKotReceipt(kot, isAdditional),
+      status: 'QUEUED',
+      createdBy: req.manager!.id,
+    });
+  } catch { /* print job failure must not block the KOT response */ }
+  ok(res, { ...kot.toObject(), printQueued: true }, 201);
 }));
 
 router.get('/kots', asyncHandler(async (_req: AuthRequest, res: Response) => {

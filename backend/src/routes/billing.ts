@@ -9,11 +9,13 @@ import { Payment } from '../models/Payment';
 import { Customer } from '../models/Customer';
 import { RestaurantTable } from '../models/RestaurantTable';
 import { KitchenOrder } from '../models/KitchenOrder';
+import { PrintJob } from '../models/PrintJob';
 import { getOrCreateSettings } from '../services/settingsService';
 import { nextInvoiceNumber } from '../services/sequenceService';
 import { currentFinancialYear, parseISTDateRange } from '../utils/dates';
 import { ok, paginated } from '../utils/response';
 import { logAudit } from '../services/auditService';
+import { formatBillReceipt } from '../utils/receiptFormatter';
 
 const router = Router();
 router.use(requireAuth);
@@ -108,6 +110,19 @@ router.post('/bills', asyncHandler(async (req: AuthRequest, res: Response) => {
       finalizedAt: new Date(),
       createdBy: req.manager!.id,
     }], { session });
+    // Auto-create bill print job — non-fatal
+    try {
+      await PrintJob.create({
+        type: 'BILL',
+        referenceId: String((bill as InstanceType<typeof Bill>)._id),
+        referenceNumber: invoiceNumber,
+        printerName: settings.printerName || '',
+        copies: settings.billCopies || 1,
+        content: formatBillReceipt(bill as InstanceType<typeof Bill>, settings, false),
+        status: 'QUEUED',
+        createdBy: req.manager!.id,
+      });
+    } catch { /* print job failure must not block bill creation */ }
   });
   session.endSession();
   ok(res, bill, 201);
@@ -237,6 +252,20 @@ router.post('/bills/:id/cancel', asyncHandler(async (req: AuthRequest, res: Resp
 router.post('/bills/:id/reprint', asyncHandler(async (req: AuthRequest, res: Response) => {
   const bill = await Bill.findByIdAndUpdate(req.params.id, { $inc: { reprintCount: 1 } }, { new: true });
   if (!bill) throw new AppError('Bill not found', 404);
+  // Queue a duplicate-copy print job
+  try {
+    const settings = await getOrCreateSettings();
+    await PrintJob.create({
+      type: 'BILL',
+      referenceId: String(bill._id),
+      referenceNumber: bill.invoiceNumber,
+      printerName: settings.printerName || '',
+      copies: 1,
+      content: formatBillReceipt(bill, settings, true),
+      status: 'QUEUED',
+      createdBy: req.manager!.id,
+    });
+  } catch { /* non-fatal */ }
   ok(res, bill);
 }));
 

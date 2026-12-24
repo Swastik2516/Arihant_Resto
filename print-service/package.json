@@ -1,0 +1,20 @@
+{
+  "name": "arihant-print-service",
+  "version": "1.0.0",
+  "description": "Local print service for Arihant Resto POS — polls Render backend and prints to Shreyans USB thermal printer",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test:print": "tsx src/testPrint.ts"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "tsx": "^4.7.0",
+    "typescript": "^5.4.0"
+  }
+}

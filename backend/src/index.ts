@@ -14,6 +14,7 @@ import operationsRouter from './routes/operations';
 import billingRouter from './routes/billing';
 import businessRouter from './routes/business';
 import onlineOrdersRouter from './routes/onlineOrders';
+import printRouter from './routes/print';
 import { sanitizeRequest } from './middleware/sanitize';
 import { errorHandler } from './middleware/errorHandler';
 
@@ -64,6 +65,7 @@ app.use('/api', operationsRouter);
 app.use('/api', billingRouter);
 app.use('/api', businessRouter);
 app.use('/api/online-orders', onlineOrdersRouter);
+app.use('/api/print', printRouter);
 app.use(errorHandler);
 
 // ── Server startup ───────────────────────────────────────────────────────────
