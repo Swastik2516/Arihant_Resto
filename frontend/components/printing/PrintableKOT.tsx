@@ -21,11 +21,18 @@ interface Props {
   isAdditional?: boolean;
 }
 
-function istTime(iso?: string): string {
+function istDate(iso?: string): string {
   const d = iso ? new Date(iso) : new Date();
-  return d.toLocaleString('en-IN', {
+  return d.toLocaleDateString('en-IN', {
     timeZone: 'Asia/Kolkata',
     day: '2-digit', month: '2-digit', year: 'numeric',
+  });
+}
+
+function istTimeOnly(iso?: string): string {
+  const d = iso ? new Date(iso) : new Date();
+  return d.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     hour: '2-digit', minute: '2-digit', hour12: true,
   });
 }
@@ -34,35 +41,61 @@ export default function PrintableKOT({ kot, isAdditional = false }: Props) {
   const totalQty = kot.items.reduce((s, i) => s + i.quantity, 0);
   const tableLabel = kot.tableNumber
     ? `T${String(kot.tableNumber).padStart(2, '0')}`
-    : 'Parcel';
+    : kot.orderType === 'PARTY' ? 'Party' : 'Parcel';
 
   return (
-    <div className="kot-receipt" aria-hidden="true">
-      {/* Header */}
-      <p className="receipt-center receipt-bold">ARIHANT RESTO</p>
-      <p className="receipt-center">KITCHEN ORDER TICKET</p>
-      <p className="receipt-divider-eq" />
+    <div className="kot-receipt">
 
-      {/* Meta */}
-      <table className="receipt-meta">
+      {/* ── Header ────────────────────────────────────────────────────── */}
+      <p className="rct-name">ARIHANTA HOTEL</p>
+      <p className="rct-kot-sub">KITCHEN ORDER TICKET</p>
+
+      <div className="rct-dash" />
+
+      {/* ── Meta ──────────────────────────────────────────────────────── */}
+      <table className="rct-meta">
         <tbody>
-          <tr><td>KOT#</td><td>{kot.kotNumber}</td></tr>
-          <tr><td>Order#</td><td>{kot.orderNumber}</td></tr>
-          <tr><td>Table</td><td>{tableLabel}</td></tr>
-          <tr><td>Type</td><td>{kot.orderType.replace('_', ' ')}</td></tr>
-          <tr><td>Time</td><td>{istTime(kot.createdAt)}</td></tr>
+          <tr>
+            <td className="rct-meta-key">KOT No</td>
+            <td className="rct-meta-sep">:</td>
+            <td className="rct-meta-val">{kot.kotNumber}</td>
+          </tr>
+          <tr>
+            <td className="rct-meta-key">Table</td>
+            <td className="rct-meta-sep">:</td>
+            <td className="rct-meta-val">{tableLabel}</td>
+          </tr>
+          <tr>
+            <td className="rct-meta-key">Date</td>
+            <td className="rct-meta-sep">:</td>
+            <td className="rct-meta-val">{istDate(kot.createdAt)}</td>
+          </tr>
+          <tr>
+            <td className="rct-meta-key">Time</td>
+            <td className="rct-meta-sep">:</td>
+            <td className="rct-meta-val">{istTimeOnly(kot.createdAt)}</td>
+          </tr>
         </tbody>
       </table>
 
-      <p className="receipt-divider-eq" />
-      <p className="receipt-center receipt-bold">
-        {isAdditional ? '*** ADDITIONAL ORDER ***' : '*** NEW ORDER ***'}
-      </p>
-      <p className="receipt-divider" />
-      <p className="receipt-bold">ITEMS:</p>
-      <p className="receipt-divider" />
+      <div className="rct-dash" />
 
-      {/* Items */}
+      {/* ── Order type banner ─────────────────────────────────────────── */}
+      <p className="rct-kot-banner">
+        {isAdditional ? 'ADDITIONAL ORDER' : 'NEW ORDER'}
+      </p>
+
+      <div className="rct-dash" />
+
+      {/* ── Column header ─────────────────────────────────────────────── */}
+      <div className="kot-col-header">
+        <span className="kot-col-item-hdr">ITEM</span>
+        <span className="kot-col-qty-hdr">QTY</span>
+      </div>
+
+      <div className="rct-dash" />
+
+      {/* ── Items ─────────────────────────────────────────────────────── */}
       {kot.items.map((item, idx) => {
         const label = item.variant && item.variant !== 'FULL'
           ? `${item.name} (${item.variant})`
@@ -71,7 +104,7 @@ export default function PrintableKOT({ kot, isAdditional = false }: Props) {
           <div key={idx} className="kot-item">
             <div className="kot-item-row">
               <span className="kot-item-name">{label}</span>
-              <span className="kot-item-qty">x{item.quantity}</span>
+              <span className="kot-item-qty">{item.quantity}</span>
             </div>
             {item.instructions && (
               <p className="kot-item-note">** {item.instructions}</p>
@@ -80,13 +113,18 @@ export default function PrintableKOT({ kot, isAdditional = false }: Props) {
         );
       })}
 
-      <p className="receipt-divider" />
-      <div className="receipt-row">
-        <span>Total Qty:</span>
-        <span>{totalQty}</span>
+      <div className="rct-dash" />
+
+      {/* ── Total qty ─────────────────────────────────────────────────── */}
+      <div className="kot-total-row">
+        <span className="kot-total-label">Total Qty</span>
+        <span className="kot-total-qty">{totalQty}</span>
       </div>
-      <p className="receipt-divider-eq" />
-      <p className="receipt-center receipt-bold">KITCHEN COPY</p>
+
+      <div className="rct-dash" />
+
+      {/* ── Footer ────────────────────────────────────────────────────── */}
+      <p className="rct-kot-footer">*** KITCHEN COPY ***</p>
     </div>
   );
 }

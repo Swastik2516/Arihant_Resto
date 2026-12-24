@@ -38,6 +38,7 @@ export default function BillingPage() {
         setSelectedBill(match);
         setAmount((match.balancePaise / 100).toFixed(2));
         setReceived((match.balancePaise / 100).toFixed(2));
+        setTimeout(() => document.getElementById('payment-section')?.scrollIntoView({ behavior: 'smooth' }), 100);
       }
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Unable to load bills');
@@ -149,7 +150,7 @@ export default function BillingPage() {
         )}
 
         {selectedBill && (
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <section id="payment-section" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="font-semibold text-brand-ink">{selectedBill.invoiceNumber}</h3>

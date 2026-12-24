@@ -61,29 +61,362 @@
   }
 }
 
-/* ── Print styles ─────────────────────────────────────────────────────────── */
-
-/*
- * [data-print-only] is kept for backward compatibility but is no longer the
- * primary print mechanism. The useThermalPrint hook renders receipts via a
- * React portal directly under <body> as #thermal-print-root, completely
- * outside the dashboard-shell tree.
- */
+/* ── Backward-compat: legacy data-print-only elements stay hidden ─────────── */
 [data-print-only] {
   display: none !important;
 }
 
+/* ══════════════════════════════════════════════════════════════════════════════
+   THERMAL RECEIPT STYLES
+   ──────────────────────────────────────────────────────────────────────────────
+   WHY THESE ARE OUTSIDE @media print
+   ─────────────────────────────────────
+   useThermalPrint measures the receipt height via scrollHeight BEFORE calling
+   window.print(). That measurement happens in the live DOM where @media print
+   is NOT active. If the receipt fonts, sizes, padding and widths only exist
+   inside @media print, the measurement uses the wrong metrics (body font,
+   wrong size, wrong line-height) and the injected @page height is wrong —
+   causing paper wastage or content clipping.
+
+   Solution: all receipt layout styles are declared here, unconditionally,
+   scoped to #thermal-print-root so they NEVER affect the normal application UI.
+   The @media print block below only handles visibility (hiding the dashboard,
+   showing the receipt root, and the fallback @page rule).
+
+   #thermal-print-root SCREEN BEHAVIOUR
+   ──────────────────────────────────────
+   The root div is positioned off-screen (left: -9999px) so it is:
+     • Laid out at the correct 72 mm width  → scrollHeight is accurate
+     • Invisible to the user                → no flash of receipt on screen
+     • NOT display:none                     → browser performs full layout,
+                                              scrollHeight returns real value
+     • NOT visibility:hidden on the wrapper → children are still laid out
+   During printing the @media print block overrides position to static so the
+   receipt appears at the top of the printed page.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Off-screen container (screen only) ──────────────────────────────────── */
+#thermal-print-root {
+  /* Off-screen but fully laid out — essential for accurate scrollHeight */
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  /* Match the receipt width so layout is identical to what will be printed */
+  width: 72mm;
+  /* Height is content-driven; never clip */
+  height: auto;
+  overflow: visible;
+  background: #fff;
+  /* Prevent interaction with the rest of the page */
+  pointer-events: none;
+  /* Do not participate in normal document flow */
+  z-index: -1;
+}
+
+#thermal-receipt-wrapper {
+  /* No fixed height — grows with content */
+  height: auto;
+  overflow: visible;
+}
+
+/* ── Shared receipt shell ─────────────────────────────────────────────────── */
+/*
+ * 80 mm roll. Printer driver typically reserves ~3–4 mm each side, so the
+ * printable content width is ~72–74 mm. We use 72 mm to be safe.
+ * No bottom padding — cutter feed is handled entirely by the dynamic @page
+ * height injected in useThermalPrint (CUTTER_FEED_MM = 4 mm).
+ */
+#thermal-print-root .bill-receipt,
+#thermal-print-root .kot-receipt {
+  box-sizing: border-box;
+  width: 72mm;
+  margin: 0;
+  padding: 2mm 0 0;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 11px;
+  color: #000;
+  background: #fff;
+  line-height: 1.35;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ── Separators ───────────────────────────────────────────────────────────── */
+#thermal-print-root .rct-dash {
+  border: none;
+  border-top: 1px dashed #000;
+  margin: 1.5mm 0;
+  width: 100%;
+}
+
+/* ── Restaurant name ──────────────────────────────────────────────────────── */
+#thermal-print-root .rct-name {
+  font-size: 17px;
+  font-weight: bold;
+  text-align: center;
+  margin: 0 0 0.5mm;
+  letter-spacing: 1px;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Bill: tagline under restaurant name */
+#thermal-print-root .rct-tagline {
+  font-size: 10px;
+  font-weight: bold;
+  text-align: center;
+  margin: 0 0 0.5mm;
+  letter-spacing: 0.5px;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* KOT: subtitle under restaurant name */
+#thermal-print-root .rct-kot-sub {
+  font-size: 12px;
+  font-weight: bold;
+  text-align: center;
+  margin: 0 0 0.5mm;
+  letter-spacing: 0.5px;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+#thermal-print-root .rct-addr {
+  font-size: 10px;
+  text-align: center;
+  margin: 0;
+  line-height: 1.45;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* ── Bill title / duplicate banner ───────────────────────────────────────── */
+#thermal-print-root .rct-title {
+  font-size: 13px;
+  font-weight: bold;
+  text-align: center;
+  margin: 1mm 0;
+  letter-spacing: 0.5px;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+#thermal-print-root .rct-dup {
+  font-size: 11px;
+  font-weight: bold;
+  text-align: center;
+  margin: 0.5mm 0;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* ── Meta key-value table ─────────────────────────────────────────────────── */
+#thermal-print-root .rct-meta {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+#thermal-print-root .rct-meta td {
+  padding: 0.3px 0;
+  vertical-align: top;
+}
+#thermal-print-root .rct-meta-key {
+  width: 32%;
+  white-space: nowrap;
+}
+#thermal-print-root .rct-meta-sep {
+  width: 5%;
+  text-align: center;
+}
+#thermal-print-root .rct-meta-val {
+  width: 63%;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* ── Items table ──────────────────────────────────────────────────────────── */
+#thermal-print-root .rct-items {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#thermal-print-root .rct-items th,
+#thermal-print-root .rct-items td {
+  padding: 1px 1px;
+  vertical-align: top;
+}
+#thermal-print-root .rct-items thead tr {
+  border-bottom: 1px dashed #000;
+}
+#thermal-print-root .rct-items thead th {
+  font-weight: bold;
+  font-size: 10px;
+  padding-bottom: 1.5px;
+}
+#thermal-print-root .rct-items tbody tr {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+/*
+ * Column widths — 72 mm printable area:
+ *   ITEM  46% (~33 mm) — wraps for long names, never truncates
+ *   QTY   10% (~7 mm)  — right-aligned, fits up to 999
+ *   RATE  20% (~14 mm) — right-aligned, fits ₹9999.00
+ *   AMT   24% (~17 mm) — right-aligned, fits ₹99999.00
+ */
+#thermal-print-root .rct-col-item {
+  width: 46%;
+  text-align: left;
+  overflow-wrap: break-word; /* standard property — primary */
+  word-break: break-word;    /* non-standard alias — broad compat fallback */
+}
+#thermal-print-root .rct-col-qty  { width: 10%; text-align: right; white-space: nowrap; }
+#thermal-print-root .rct-col-rate { width: 20%; text-align: right; white-space: nowrap; }
+#thermal-print-root .rct-col-amt  { width: 24%; text-align: right; white-space: nowrap; }
+
+/* ── Summary table ────────────────────────────────────────────────────────── */
+#thermal-print-root .rct-summary {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#thermal-print-root .rct-summary td {
+  padding: 0.8px 0;
+  vertical-align: top;
+}
+#thermal-print-root .rct-sum-key { width: 58%; text-align: left; }
+#thermal-print-root .rct-sum-val { width: 42%; text-align: right; white-space: nowrap; }
+
+/* Payment status / balance emphasis */
+#thermal-print-root .rct-sum-status { font-weight: bold; }
+#thermal-print-root .rct-sum-due    { font-weight: bold; }
+
+/* ── Grand total row ──────────────────────────────────────────────────────── */
+#thermal-print-root .rct-total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 100%;
+  margin: 1mm 0;
+  font-variant-numeric: tabular-nums;
+}
+#thermal-print-root .rct-total-label {
+  font-size: 13px;
+  font-weight: bold;
+  font-family: Arial, Helvetica, sans-serif;
+}
+#thermal-print-root .rct-total-amt {
+  font-size: 16px;
+  font-weight: bold;
+  white-space: nowrap;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* ── Bill footer ──────────────────────────────────────────────────────────── */
+#thermal-print-root .rct-footer {
+  font-size: 10px;
+  text-align: center;
+  margin: 0;
+  line-height: 1.55;
+  font-family: Arial, Helvetica, sans-serif;
+}
+#thermal-print-root .rct-footer-main {
+  font-size: 11px;
+  font-weight: bold;
+  margin-top: 0.5mm;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   KOT-SPECIFIC STYLES
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+#thermal-print-root .rct-kot-banner {
+  font-size: 13px;
+  font-weight: bold;
+  text-align: center;
+  margin: 1mm 0;
+  letter-spacing: 0.5px;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+#thermal-print-root .kot-col-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: bold;
+  font-family: Arial, Helvetica, sans-serif;
+}
+#thermal-print-root .kot-col-item-hdr { flex: 1; text-align: left; }
+#thermal-print-root .kot-col-qty-hdr  { width: 20%; text-align: right; }
+
+#thermal-print-root .kot-item {
+  margin: 1.5mm 0;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+#thermal-print-root .kot-item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 2mm;
+}
+#thermal-print-root .kot-item-name {
+  flex: 1;
+  font-size: 13px;
+  font-weight: bold;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.3;
+  font-family: Arial, Helvetica, sans-serif;
+}
+#thermal-print-root .kot-item-qty {
+  font-size: 15px;
+  font-weight: bold;
+  white-space: nowrap;
+  min-width: 20%;
+  text-align: right;
+  line-height: 1.3;
+  font-family: Arial, Helvetica, sans-serif;
+}
+#thermal-print-root .kot-item-note {
+  font-size: 10px;
+  font-style: italic;
+  margin: 0.3mm 0 0 3mm;
+  line-height: 1.4;
+}
+
+#thermal-print-root .kot-total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  font-weight: bold;
+  margin: 1mm 0;
+  font-family: Arial, Helvetica, sans-serif;
+}
+#thermal-print-root .kot-total-label { flex: 1; }
+#thermal-print-root .kot-total-qty   { white-space: nowrap; }
+
+#thermal-print-root .rct-kot-footer {
+  font-size: 12px;
+  font-weight: bold;
+  text-align: center;
+  margin: 1mm 0 0;
+  letter-spacing: 0.5px;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   @media print — VISIBILITY ONLY
+   ──────────────────────────────────────────────────────────────────────────────
+   All receipt layout (fonts, sizes, widths, spacing) is declared above and
+   applies in both screen and print contexts. This block only handles:
+     1. Hiding the dashboard / application UI during printing.
+     2. Restoring #thermal-print-root to normal document flow so it prints
+        at the top of the page (overrides the off-screen absolute position).
+     3. Fallback @page rule (overridden at runtime by the dynamically injected
+        rule in useThermalPrint).
+   ══════════════════════════════════════════════════════════════════════════════ */
 @media print {
-  /*
-   * Portal strategy:
-   *   #thermal-print-root is a direct child of <body>, appended by the
-   *   useThermalPrint hook. It is safe to display:none every other body
-   *   child because the portal is NOT nested inside dashboard-shell.
-   *
-   *   The @page size rule is injected dynamically by the hook after
-   *   measuring the actual rendered receipt height, so the printer driver
-   *   receives the exact roll length needed — no extra blank pages.
-   */
+  /* Hide everything except the receipt portal */
   body > *:not(#thermal-print-root) {
     display: none !important;
   }
@@ -95,21 +428,29 @@
   }
 
   /*
-   * Fallback @page — overridden at runtime by the dynamically injected rule.
-   * margin:0 only; no size declaration here so the driver's default paper
-   * size is used when the dynamic rule is absent.
+   * Fallback @page — overridden at runtime by the dynamically injected rule
+   * in useThermalPrint. margin:0 only; no size here so the driver's default
+   * paper size is used when the dynamic rule is absent.
    */
   @page { margin: 0; }
 
+  /*
+   * Bring the receipt root back into normal flow for printing.
+   * The off-screen absolute position (left:-9999px) is overridden here so
+   * the receipt appears at the top-left of the printed page.
+   */
   #thermal-print-root {
-    display: block !important;
-    /* Static positioning — height grows with content, never clipped */
     position: static !important;
-    width: 100%;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;
+    pointer-events: auto !important;
+    z-index: auto !important;
     background: #fff;
+    display: block !important;
   }
 
   #thermal-receipt-wrapper {
@@ -119,255 +460,5 @@
     overflow: visible !important;
     page-break-after: auto;
     break-after: auto;
-  }
-
-  /* ── Shared receipt shell ─────────────────────────────────────────────── */
-  .bill-receipt,
-  .kot-receipt {
-    box-sizing: border-box;
-    width: 72mm;           /* 80mm roll − ~4mm each side for driver margins */
-    margin: 0 auto;        /* centre on the roll */
-    padding: 3mm 0 2mm;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 12px;
-    color: #000;
-    background: #fff;
-    line-height: 1.4;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-
-  /* ── Thin dashed separator ────────────────────────────────────────────── */
-  .rct-dash {
-    border: none;
-    border-top: 1px dashed #000;
-    margin: 2mm 0;
-    width: 100%;
-  }
-
-  /* Extra blank space at the end so the cutter clears the last line */
-  .rct-spacer {
-    height: 8mm;
-  }
-
-  /* ── Header typography ────────────────────────────────────────────────── */
-  .rct-name {
-    font-size: 18px;
-    font-weight: bold;
-    text-align: center;
-    margin: 0 0 1mm;
-    letter-spacing: 0.5px;
-  }
-
-  .rct-sub {
-    font-size: 11px;
-    text-align: center;
-    margin: 0 0 0.5mm;
-  }
-
-  .rct-kot-sub {
-    font-size: 13px;
-    font-weight: bold;
-    text-align: center;
-    margin: 0 0 0.5mm;
-    letter-spacing: 0.5px;
-  }
-
-  .rct-addr {
-    font-size: 11px;
-    text-align: center;
-    margin: 0;
-    line-height: 1.5;
-  }
-
-  /* ── Bill title ───────────────────────────────────────────────────────── */
-  .rct-title {
-    font-size: 14px;
-    font-weight: bold;
-    text-align: center;
-    margin: 1mm 0;
-    letter-spacing: 0.5px;
-  }
-
-  .rct-dup {
-    font-size: 12px;
-    font-weight: bold;
-    text-align: center;
-    margin: 1mm 0 0;
-  }
-
-  /* ── Meta key-value table ─────────────────────────────────────────────── */
-  .rct-meta {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-  }
-  .rct-meta td {
-    padding: 0.5px 0;
-    vertical-align: top;
-  }
-  .rct-meta-key {
-    width: 34%;
-    font-weight: normal;
-    white-space: nowrap;
-  }
-  .rct-meta-sep {
-    width: 6%;
-    text-align: center;
-  }
-  .rct-meta-val {
-    width: 60%;
-    word-break: break-word;
-  }
-
-  /* ── Items table ──────────────────────────────────────────────────────── */
-  .rct-items {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-  .rct-items th,
-  .rct-items td {
-    padding: 1.5px 1px;
-    vertical-align: top;
-  }
-  .rct-items thead tr {
-    border-bottom: 1px dashed #000;
-  }
-  .rct-items thead th {
-    font-weight: bold;
-    font-size: 11px;
-  }
-
-  /* Column widths: Item 44% | Qty 12% | Rate 20% | Amount 24% */
-  .rct-col-item  { width: 44%; text-align: left;  word-break: break-word; }
-  .rct-col-qty   { width: 12%; text-align: right; white-space: nowrap; }
-  .rct-col-rate  { width: 20%; text-align: right; white-space: nowrap; }
-  .rct-col-amt   { width: 24%; text-align: right; white-space: nowrap; }
-
-  /* Prevent a single item row from splitting across a page break */
-  .rct-items tbody tr {
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-
-  /* ── Summary table ────────────────────────────────────────────────────── */
-  .rct-summary {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-  .rct-summary td {
-    padding: 1px 0;
-    vertical-align: top;
-  }
-  .rct-sum-key { width: 60%; text-align: left; }
-  .rct-sum-val { width: 40%; text-align: right; white-space: nowrap; }
-
-  /* ── Grand total row ──────────────────────────────────────────────────── */
-  .rct-total-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    width: 100%;
-    margin: 1mm 0;
-    font-variant-numeric: tabular-nums;
-  }
-  .rct-total-label {
-    font-size: 14px;
-    font-weight: bold;
-  }
-  .rct-total-amt {
-    font-size: 18px;
-    font-weight: bold;
-    white-space: nowrap;
-  }
-
-  /* ── Bill footer ──────────────────────────────────────────────────────── */
-  .rct-footer {
-    font-size: 11px;
-    text-align: center;
-    margin: 0;
-    line-height: 1.6;
-  }
-
-  /* ═══════════════════════════════════════════════════════════════════════ */
-  /* KOT-specific styles                                                     */
-  /* ═══════════════════════════════════════════════════════════════════════ */
-
-  /* KOT order-type banner */
-  .rct-kot-banner {
-    font-size: 14px;
-    font-weight: bold;
-    text-align: center;
-    margin: 1mm 0;
-    letter-spacing: 0.5px;
-  }
-
-  /* KOT column header row */
-  .kot-col-header {
-    display: flex;
-    justify-content: space-between;
-    font-size: 11px;
-    font-weight: bold;
-  }
-  .kot-col-item-hdr { flex: 1; text-align: left; }
-  .kot-col-qty-hdr  { width: 20%; text-align: right; }
-
-  /* KOT item block */
-  .kot-item {
-    margin: 2mm 0;
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-  .kot-item-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 2mm;
-  }
-  .kot-item-name {
-    flex: 1;
-    font-size: 14px;
-    font-weight: bold;
-    word-break: break-word;
-    line-height: 1.35;
-  }
-  .kot-item-qty {
-    font-size: 16px;
-    font-weight: bold;
-    white-space: nowrap;
-    min-width: 20%;
-    text-align: right;
-    line-height: 1.35;
-  }
-  .kot-item-note {
-    font-size: 11px;
-    font-style: italic;
-    margin: 0.5mm 0 0 3mm;
-    line-height: 1.4;
-  }
-
-  /* KOT total quantity row */
-  .kot-total-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    font-size: 13px;
-    font-weight: bold;
-    margin: 1mm 0;
-  }
-  .kot-total-label { flex: 1; }
-  .kot-total-qty   { white-space: nowrap; }
-
-  /* KOT footer */
-  .rct-kot-footer {
-    font-size: 13px;
-    font-weight: bold;
-    text-align: center;
-    margin: 1mm 0 0;
-    letter-spacing: 0.5px;
   }
 }

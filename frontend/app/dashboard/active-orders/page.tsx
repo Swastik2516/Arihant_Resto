@@ -83,8 +83,8 @@ export default function ActiveOrdersPage() {
   async function handleGenerateBill(order: Order) {
     setActing(order._id);
     try {
-      await apiPost('/api/bills', { orderId: order._id });
-      router.push('/dashboard/billing');
+      const bill = await apiPost<{ invoiceNumber: string }>('/api/bills', { orderId: order._id });
+      router.push(`/dashboard/billing?invoice=${encodeURIComponent(bill.invoiceNumber)}`);
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Failed to generate bill');
     } finally { setActing(null); }

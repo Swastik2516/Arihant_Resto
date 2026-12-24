@@ -42,63 +42,124 @@ interface Props {
   isDuplicate?: boolean;
 }
 
-const rs = (paise: number) =>
-  `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// Use ₹ symbol — change to 'Rs.' if your printer driver cannot render it
+const CURRENCY = '₹';
 
-function istTime(iso: string): string {
-  return new Date(iso).toLocaleString('en-IN', {
+const rs = (paise: number) =>
+  `${CURRENCY}${(paise / 100).toFixed(2)}`;
+
+function istDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-IN', {
     timeZone: 'Asia/Kolkata',
     day: '2-digit', month: '2-digit', year: 'numeric',
+  });
+}
+
+function istTimeOnly(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     hour: '2-digit', minute: '2-digit', hour12: true,
   });
 }
 
+function orderTypeLabel(bill: BillData): string {
+  if (bill.tableNumber != null) return `Table T${String(bill.tableNumber).padStart(2, '0')}`;
+  switch (bill.orderType) {
+    case 'DINE_IN':  return 'Dine-in';
+    case 'PARCEL':   return 'Parcel / Takeaway';
+    case 'PARTY':    return 'Party Order';
+    case 'DELIVERY': return 'Home Delivery';
+    default:         return bill.orderType;
+  }
+}
+
+function paymentMethodLabel(method: string): string {
+  switch (method.toUpperCase()) {
+    case 'CASH':   return 'Cash';
+    case 'UPI':    return 'UPI';
+    case 'CARD':   return 'Card';
+    case 'ONLINE': return 'Online';
+    default:       return method;
+  }
+}
+
 export default function PrintableBill({ bill, isDuplicate = false }: Props) {
   const halfGst = bill.gstRatePercent / 2;
+  const showPaymentMethod = bill.paymentMethod && bill.paymentMethod.toUpperCase() !== 'PENDING';
 
   return (
-    <div className="bill-receipt" aria-hidden="true">
-      {/* Restaurant header */}
-      <p className="receipt-center receipt-bold receipt-large">ARIHANT RESTO</p>
-      <p className="receipt-center">Pure Veg Family Restaurant</p>
-      <p className="receipt-center receipt-small">
-        Railway Station Road, opp. BPCL Pump, Raibag, Karnataka 591317
-      </p>
-      <p className="receipt-center receipt-small">Ph: 9986593284</p>
+    <div className="bill-receipt">
+
+      {/* ── Restaurant header ─────────────────────────────────────────── */}
+      <p className="rct-name">ARIHANTA HOTEL</p>
+      <p className="rct-tagline">PURE VEG FAMILY RESTAURANT</p>
+      <p className="rct-addr">Rly. Station Road, Opp. BPCL Pump,</p>
+      <p className="rct-addr">Raibag, Karnataka – 591317</p>
+      <p className="rct-addr">Ph: 9986593284</p>
       {bill.gstinSnapshot && (
-        <p className="receipt-center receipt-small">GSTIN: {bill.gstinSnapshot}</p>
+        <p className="rct-addr">GSTIN: {bill.gstinSnapshot}</p>
       )}
 
-      <p className="receipt-divider-eq" />
-      {isDuplicate && <p className="receipt-center receipt-bold">** DUPLICATE COPY **</p>}
-      <p className="receipt-center receipt-bold">TAX INVOICE</p>
-      <p className="receipt-divider-eq" />
+      <div className="rct-dash" />
 
-      {/* Bill meta */}
-      <table className="receipt-meta">
+      {/* ── Bill heading ──────────────────────────────────────────────── */}
+      {isDuplicate && <p className="rct-dup">*** DUPLICATE COPY ***</p>}
+      <p className="rct-title">CUSTOMER BILL</p>
+
+      <div className="rct-dash" />
+
+      {/* ── Bill meta ─────────────────────────────────────────────────── */}
+      <table className="rct-meta">
         <tbody>
-          <tr><td>Bill#</td><td>{bill.invoiceNumber}</td></tr>
-          <tr><td>Date</td><td>{istTime(bill.createdAt)}</td></tr>
-          {bill.tableNumber && (
-            <tr><td>Table</td><td>T{String(bill.tableNumber).padStart(2, '0')}</td></tr>
+          <tr>
+            <td className="rct-meta-key">Bill No</td>
+            <td className="rct-meta-sep">:</td>
+            <td className="rct-meta-val">{bill.invoiceNumber}</td>
+          </tr>
+          <tr>
+            <td className="rct-meta-key">Date</td>
+            <td className="rct-meta-sep">:</td>
+            <td className="rct-meta-val">{istDate(bill.createdAt)}</td>
+          </tr>
+          <tr>
+            <td className="rct-meta-key">Time</td>
+            <td className="rct-meta-sep">:</td>
+            <td className="rct-meta-val">{istTimeOnly(bill.createdAt)}</td>
+          </tr>
+          <tr>
+            <td className="rct-meta-key">
+              {bill.tableNumber != null ? 'Table No' : 'Order Type'}
+            </td>
+            <td className="rct-meta-sep">:</td>
+            <td className="rct-meta-val">{orderTypeLabel(bill)}</td>
+          </tr>
+          {bill.customerName && (
+            <tr>
+              <td className="rct-meta-key">Customer</td>
+              <td className="rct-meta-sep">:</td>
+              <td className="rct-meta-val">{bill.customerName}</td>
+            </tr>
           )}
-          <tr><td>Order#</td><td>{bill.orderNumber}</td></tr>
-          <tr><td>Type</td><td>{bill.orderType.replace('_', ' ')}</td></tr>
-          {bill.customerName && <tr><td>Guest</td><td>{bill.customerName}</td></tr>}
-          {bill.customerPhone && <tr><td>Phone</td><td>{bill.customerPhone}</td></tr>}
+          {bill.customerPhone && (
+            <tr>
+              <td className="rct-meta-key">Phone</td>
+              <td className="rct-meta-sep">:</td>
+              <td className="rct-meta-val">{bill.customerPhone}</td>
+            </tr>
+          )}
         </tbody>
       </table>
 
-      <p className="receipt-divider" />
+      <div className="rct-dash" />
 
-      {/* Items table */}
-      <table className="receipt-items">
+      {/* ── Items table ───────────────────────────────────────────────── */}
+      <table className="rct-items">
         <thead>
           <tr>
-            <th className="item-name">Item</th>
-            <th className="item-num">Qty</th>
-            <th className="item-num">Rate</th>
-            <th className="item-num">Amt</th>
+            <th className="rct-col-item">ITEM</th>
+            <th className="rct-col-qty">QTY</th>
+            <th className="rct-col-rate">RATE</th>
+            <th className="rct-col-amt">AMT</th>
           </tr>
         </thead>
         <tbody>
@@ -108,61 +169,111 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
               : item.name;
             return (
               <tr key={idx}>
-                <td className="item-name">{label}</td>
-                <td className="item-num">{item.quantity}</td>
-                <td className="item-num">{rs(item.unitPricePaise)}</td>
-                <td className="item-num">{rs(item.totalPaise)}</td>
+                <td className="rct-col-item">{label}</td>
+                <td className="rct-col-qty">{item.quantity}</td>
+                <td className="rct-col-rate">{rs(item.unitPricePaise)}</td>
+                <td className="rct-col-amt">{rs(item.totalPaise)}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
 
-      <p className="receipt-divider" />
+      <div className="rct-dash" />
 
-      {/* Summary */}
-      <table className="receipt-summary">
+      {/* ── Summary ───────────────────────────────────────────────────── */}
+      <table className="rct-summary">
         <tbody>
-          <tr><td>Subtotal</td><td>{rs(bill.subtotalPaise)}</td></tr>
+          <tr>
+            <td className="rct-sum-key">Subtotal</td>
+            <td className="rct-sum-val">{rs(bill.subtotalPaise)}</td>
+          </tr>
           {bill.discountPaise > 0 && (
-            <tr><td>Discount</td><td>-{rs(bill.discountPaise)}</td></tr>
+            <tr>
+              <td className="rct-sum-key">Discount</td>
+              <td className="rct-sum-val">- {rs(bill.discountPaise)}</td>
+            </tr>
           )}
           {bill.parcelChargePaise > 0 && (
-            <tr><td>Parcel charge</td><td>{rs(bill.parcelChargePaise)}</td></tr>
+            <tr>
+              <td className="rct-sum-key">Parcel Charge</td>
+              <td className="rct-sum-val">{rs(bill.parcelChargePaise)}</td>
+            </tr>
           )}
           {bill.cgstPaise > 0 && (
             <>
-              <tr><td>CGST @{halfGst}%</td><td>{rs(bill.cgstPaise)}</td></tr>
-              <tr><td>SGST @{halfGst}%</td><td>{rs(bill.sgstPaise)}</td></tr>
+              <tr>
+                <td className="rct-sum-key">CGST @{halfGst}%</td>
+                <td className="rct-sum-val">{rs(bill.cgstPaise)}</td>
+              </tr>
+              <tr>
+                <td className="rct-sum-key">SGST @{halfGst}%</td>
+                <td className="rct-sum-val">{rs(bill.sgstPaise)}</td>
+              </tr>
             </>
           )}
           {bill.igstPaise > 0 && (
-            <tr><td>IGST @{bill.gstRatePercent}%</td><td>{rs(bill.igstPaise)}</td></tr>
+            <tr>
+              <td className="rct-sum-key">IGST @{bill.gstRatePercent}%</td>
+              <td className="rct-sum-val">{rs(bill.igstPaise)}</td>
+            </tr>
           )}
           {bill.roundOffPaise !== 0 && (
-            <tr><td>Round off</td><td>{rs(bill.roundOffPaise)}</td></tr>
+            <tr>
+              <td className="rct-sum-key">Round Off</td>
+              <td className="rct-sum-val">{rs(bill.roundOffPaise)}</td>
+            </tr>
           )}
         </tbody>
       </table>
 
-      <p className="receipt-divider-eq" />
-      <div className="receipt-row receipt-bold receipt-large">
-        <span>GRAND TOTAL</span>
-        <span>{rs(bill.grandTotalPaise)}</span>
-      </div>
-      <p className="receipt-divider-eq" />
+      <div className="rct-dash" />
 
-      <table className="receipt-summary">
+      {/* ── Grand total ───────────────────────────────────────────────── */}
+      <div className="rct-total-row">
+        <span className="rct-total-label">GRAND TOTAL</span>
+        <span className="rct-total-amt">{rs(bill.grandTotalPaise)}</span>
+      </div>
+
+      <div className="rct-dash" />
+
+      {/* ── Payment info ──────────────────────────────────────────────── */}
+      <table className="rct-summary">
         <tbody>
-          <tr><td>Payment</td><td>{bill.paymentMethod}</td></tr>
-          <tr><td>Status</td><td>{bill.paymentStatus}</td></tr>
-          {bill.paidPaise > 0 && <tr><td>Paid</td><td>{rs(bill.paidPaise)}</td></tr>}
-          {bill.balancePaise > 0 && <tr><td>Balance due</td><td>{rs(bill.balancePaise)}</td></tr>}
+          {showPaymentMethod && (
+            <tr>
+              <td className="rct-sum-key">Payment Mode</td>
+              <td className="rct-sum-val">{paymentMethodLabel(bill.paymentMethod)}</td>
+            </tr>
+          )}
+          <tr>
+            <td className="rct-sum-key">Status</td>
+            <td className="rct-sum-val rct-sum-status">
+              {bill.paymentStatus === 'PAID' ? 'PAID' :
+               bill.paymentStatus === 'PARTIAL' ? 'PARTIAL' : 'PENDING'}
+            </td>
+          </tr>
+          {bill.paidPaise > 0 && (
+            <tr>
+              <td className="rct-sum-key">Paid</td>
+              <td className="rct-sum-val">{rs(bill.paidPaise)}</td>
+            </tr>
+          )}
+          {bill.balancePaise > 0 && (
+            <tr>
+              <td className="rct-sum-key">Balance Due</td>
+              <td className="rct-sum-val rct-sum-due">{rs(bill.balancePaise)}</td>
+            </tr>
+          )}
         </tbody>
       </table>
 
-      <p className="receipt-divider" />
-      <p className="receipt-center">Thank You! Visit Again.</p>
+      <div className="rct-dash" />
+
+      {/* ── Footer ────────────────────────────────────────────────────── */}
+      <p className="rct-footer rct-footer-main">THANK YOU FOR VISITING!</p>
+      <p className="rct-footer">Visit Again!</p>
+      <p className="rct-footer">Ph: 9986593284</p>
     </div>
   );
 }
