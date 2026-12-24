@@ -205,7 +205,7 @@ router.put('/auth/profile', requireMember, asyncHandler(async (req: MemberReques
     const conflict = await Customer.findOne({ phone: data.phone, _id: { $ne: req.memberId } });
     if (conflict) throw new AppError('Phone number already in use', 409);
   }
-  const customer = await Customer.findByIdAndUpdate(req.memberId, data, { new: true, runValidators: true });
+  const customer = await Customer.findByIdAndUpdate(req.memberId, data, { returnDocument: 'after', runValidators: true });
   if (!customer) { res.status(404).json({ error: 'Account not found' }); return; }
   ok(res, { _id: customer._id, name: customer.name, email: customer.email, phone: customer.phone });
 }));
@@ -342,7 +342,7 @@ router.delete('/addresses/:id', requireMember, asyncHandler(async (req: MemberRe
   const address = await DeliveryAddress.findOneAndUpdate(
     { _id: req.params.id, customerId: req.memberId },
     { isActive: false },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!address) throw new AppError('Address not found', 404);
   ok(res, { message: 'Address removed' });

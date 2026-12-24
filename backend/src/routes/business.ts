@@ -136,7 +136,7 @@ router.post('/expenses/:id/cancel', asyncHandler(async (req: AuthRequest, res: R
   const data = z.object({ reason: z.string().trim().min(1).max(500) }).parse(req.body);
   const expense = await Expense.findByIdAndUpdate(req.params.id, {
     isCancelled: true, cancelReason: data.reason, cancelledBy: new mongoose.Types.ObjectId(req.manager!.id), cancelledAt: new Date(),
-  }, { new: true });
+  }, { returnDocument: 'after' });
   if (!expense) throw new AppError('Expense not found', 404);
   ok(res, expense);
 }));

@@ -253,7 +253,7 @@ router.get('/kots', asyncHandler(async (_req: AuthRequest, res: Response) => {
 
 router.patch('/kots/:id/status', asyncHandler(async (req: AuthRequest, res: Response) => {
   const status = z.enum(['PENDING','PREPARING','READY','SERVED']).parse(req.body.status);
-  const kot = await KitchenOrder.findByIdAndUpdate(req.params.id, { status }, { new: true });
+  const kot = await KitchenOrder.findByIdAndUpdate(req.params.id, { status }, { returnDocument: 'after' });
   if (!kot) throw new AppError('KOT not found', 404);
   ok(res, kot);
 }));

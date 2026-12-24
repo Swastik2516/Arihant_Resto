@@ -65,15 +65,17 @@ router.post('/bills', asyncHandler(async (req: AuthRequest, res: Response) => {
     if (existing) { ok(res, existing); return; }
   }
   const session = await mongoose.startSession();
-  let bill;
+  let bill: InstanceType<typeof Bill> | undefined;
+  let printSettings: Awaited<ReturnType<typeof getOrCreateSettings>> | undefined;
+  let isNewBill = false;
   await session.withTransaction(async () => {
     const order = await Order.findById(data.orderId).session(session);
     if (!order) throw new AppError('Order not found', 404);
     if (order.status === 'CANCELLED') throw new AppError('Cancelled orders cannot be billed', 400);
     const existing = await Bill.findOne({ orderId: order._id, status: 'FINAL' } as Record<string, unknown>).session(session);
     if (existing) { bill = existing; return; }
-    const settings = await getOrCreateSettings();
-    const invoiceNumber = await nextInvoiceNumber(settings.invoicePrefix, currentFinancialYear(), session);
+    printSettings = await getOrCreateSettings();
+    const invoiceNumber = await nextInvoiceNumber(printSettings.invoicePrefix, currentFinancialYear(), session);
     [bill] = await Bill.create([{
       invoiceNumber,
       financialYear: currentFinancialYear(),
@@ -98,7 +100,7 @@ router.post('/bills', asyncHandler(async (req: AuthRequest, res: Response) => {
       gstRatePercent: order.gstRatePercent,
       taxMode: order.taxMode,
       gstStatusSnapshot: order.gstStatusSnapshot,
-      gstinSnapshot: settings.gstStatus === 'REGISTERED' ? settings.gstin : undefined,
+      gstinSnapshot: printSettings.gstStatus === 'REGISTERED' ? printSettings.gstin : undefined,
       isInterState: false,
       roundOffPaise: order.roundOffPaise,
       grandTotalPaise: order.grandTotalPaise,
@@ -110,21 +112,26 @@ router.post('/bills', asyncHandler(async (req: AuthRequest, res: Response) => {
       finalizedAt: new Date(),
       createdBy: req.manager!.id,
     }], { session });
-    // Auto-create bill print job — non-fatal
+    isNewBill = true;
+  });
+  session.endSession();
+  // Queue print job AFTER transaction commits — PrintJob.create must not run
+  // inside the transaction because it would be invisible to the session-less
+  // MongoDB write and could fail silently on Atlas replica sets.
+  if (isNewBill && bill && printSettings) {
     try {
       await PrintJob.create({
         type: 'BILL',
-        referenceId: String((bill as InstanceType<typeof Bill>)._id),
-        referenceNumber: invoiceNumber,
-        printerName: settings.printerName || '',
-        copies: settings.billCopies || 1,
-        content: formatBillReceipt(bill as InstanceType<typeof Bill>, settings, false),
+        referenceId: String(bill._id),
+        referenceNumber: bill.invoiceNumber,
+        printerName: printSettings.printerName || '',
+        copies: printSettings.billCopies || 1,
+        content: formatBillReceipt(bill, printSettings, false),
         status: 'QUEUED',
         createdBy: req.manager!.id,
       });
-    } catch { /* print job failure must not block bill creation */ }
-  });
-  session.endSession();
+    } catch { /* print job failure must not block bill response */ }
+  }
   ok(res, bill, 201);
 }));
 
@@ -250,7 +257,7 @@ router.post('/bills/:id/cancel', asyncHandler(async (req: AuthRequest, res: Resp
 }));
 
 router.post('/bills/:id/reprint', asyncHandler(async (req: AuthRequest, res: Response) => {
-  const bill = await Bill.findByIdAndUpdate(req.params.id, { $inc: { reprintCount: 1 } }, { new: true });
+  const bill = await Bill.findByIdAndUpdate(req.params.id, { $inc: { reprintCount: 1 } }, { returnDocument: 'after' });
   if (!bill) throw new AppError('Bill not found', 404);
   // Queue a duplicate-copy print job
   try {

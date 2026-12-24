@@ -179,6 +179,7 @@ export default function NewOrderPage() {
         const kot = await apiPost<{ kotNumber: string; printQueued: boolean }>(`/api/orders/${order._id}/kot`, {});
         order = await apiGet<ExistingOrder>(`/api/orders/${order._id}`);
         setCurrentOrder(order);
+        setCart([]);
         setMessage(`${kot.kotNumber} sent to kitchen${kot.printQueued ? ' · Printing…' : ' · Printer offline — job queued'}.`);
       } else {
         setMessage(currentOrder ? `${order.orderNumber} updated.` : `${order.orderNumber} saved.`);

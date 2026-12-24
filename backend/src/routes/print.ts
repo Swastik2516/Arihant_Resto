@@ -102,19 +102,19 @@ router.patch('/jobs/:id/status', requireServiceOrAuth, asyncHandler(async (req: 
     claimIfQueued: z.boolean().optional(),
   }).parse(req.body);
 
-  const update: Record<string, unknown> = { status };
-  if (errorMessage) update.errorMessage = errorMessage;
-  if (status === 'FAILED') update.$inc = { retryCount: 1 };
+  const $set: Record<string, unknown> = { status };
+  if (errorMessage) $set.errorMessage = errorMessage;
+  const updateDoc: Record<string, unknown> = { $set };
+  if (status === 'FAILED') updateDoc.$inc = { retryCount: 1 };
 
   if (claimIfQueued && status === 'PRINTING') {
     // Atomic claim: only update if still QUEUED
     const job = await PrintJob.findOneAndUpdate(
       { _id: req.params.id, status: 'QUEUED' },
-      update,
-      { new: true }
+      updateDoc,
+      { returnDocument: 'after' }
     );
     if (!job) {
-      // Either not found or already claimed
       const exists = await PrintJob.exists({ _id: req.params.id });
       if (!exists) throw new AppError('Print job not found', 404);
       res.status(409).json({ error: 'Job already claimed' });
@@ -124,7 +124,7 @@ router.patch('/jobs/:id/status', requireServiceOrAuth, asyncHandler(async (req: 
     return;
   }
 
-  const job = await PrintJob.findByIdAndUpdate(req.params.id, update, { new: true });
+  const job = await PrintJob.findByIdAndUpdate(req.params.id, updateDoc, { returnDocument: 'after' });
   if (!job) throw new AppError('Print job not found', 404);
   ok(res, job);
 }));
@@ -133,8 +133,8 @@ router.patch('/jobs/:id/status', requireServiceOrAuth, asyncHandler(async (req: 
 router.post('/jobs/:id/retry', asyncHandler(async (req: AuthRequest, res: Response) => {
   const job = await PrintJob.findByIdAndUpdate(
     req.params.id,
-    { status: 'QUEUED', retryCount: 0, $unset: { errorMessage: 1 } },
-    { new: true }
+    { $set: { status: 'QUEUED', retryCount: 0 }, $unset: { errorMessage: 1 } },
+    { returnDocument: 'after' }
   );
   if (!job) throw new AppError('Print job not found', 404);
   ok(res, job);

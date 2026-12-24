@@ -31,13 +31,13 @@ router.put('/:id', asyncHandler(async (req: AuthRequest, res: Response) => {
     status: z.enum(['AVAILABLE','OCCUPIED','RESERVED','CLEANING','INACTIVE']).optional(),
     isActive: z.boolean().optional(),
   }).parse(req.body);
-  const table = await RestaurantTable.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true });
+  const table = await RestaurantTable.findByIdAndUpdate(req.params.id, data, { returnDocument: 'after', runValidators: true });
   if (!table) { res.status(404).json({ error: 'Table not found' }); return; }
   ok(res, table);
 }));
 
 router.delete('/:id', asyncHandler(async (req: AuthRequest, res: Response) => {
-  const table = await RestaurantTable.findByIdAndUpdate(req.params.id, { isActive: false, status: 'INACTIVE' }, { new: true });
+  const table = await RestaurantTable.findByIdAndUpdate(req.params.id, { isActive: false, status: 'INACTIVE' }, { returnDocument: 'after' });
   if (!table) { res.status(404).json({ error: 'Table not found' }); return; }
   ok(res, { message: 'Table deactivated' });
 }));
