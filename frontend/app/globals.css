@@ -105,16 +105,19 @@
   left: -9999px;
   top: 0;
   width: 72mm;
+  max-width: 72mm;
   height: auto;
-  overflow: visible;
+  overflow: hidden;  /* prevent horizontal overflow inflating scrollHeight */
   background: #fff;
   pointer-events: none;
   z-index: -1;
 }
 
 #thermal-receipt-wrapper {
+  width: 72mm;
+  max-width: 72mm;
   height: auto;
-  overflow: visible;
+  overflow: hidden;
 }
 
 /* ── Shared receipt shell ─────────────────────────────────────────────────── */
@@ -433,15 +436,17 @@
     background: #fff !important;
     margin: 0 !important;
     padding: 0 !important;
+    width: 80mm !important;
   }
 
-  @page { margin: 0; }
+  @page { size: 80mm auto portrait; margin: 0; }
 
   #thermal-print-root {
     position: static !important;
-    left: auto !important;
-    top: auto !important;
-    width: 100% !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 72mm !important;
+    max-width: 72mm !important;
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;
@@ -449,10 +454,13 @@
     z-index: auto !important;
     background: #fff;
     display: block !important;
+    margin: 0 auto !important;
   }
 
   #thermal-receipt-wrapper {
     position: static !important;
+    width: 72mm !important;
+    max-width: 72mm !important;
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;

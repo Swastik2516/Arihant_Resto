@@ -17,7 +17,8 @@ function injectPageRule(heightMm: number): void {
   document.getElementById('thermal-page-rule')?.remove();
   const style = document.createElement('style');
   style.id = 'thermal-page-rule';
-  style.textContent = `@page { size: 80mm ${(heightMm + CUTTER_FEED_MM).toFixed(1)}mm; margin: 0; }`;
+  // portrait forces width=80mm, height=<receipt length> — never landscape
+  style.textContent = `@page { size: 80mm ${(heightMm + CUTTER_FEED_MM).toFixed(1)}mm portrait; margin: 0; }`;
   document.head.appendChild(style);
 }
 
