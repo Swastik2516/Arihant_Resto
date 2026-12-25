@@ -143,15 +143,15 @@
  */
 #thermal-print-root .rct-pre {
   font-family: 'Courier New', Courier, monospace;
-  font-size: 10px;
+  font-size: 9px;
   line-height: 1.4;
   margin: 0;
   padding: 0;
   white-space: pre;
   overflow: hidden;
+  width: 72mm;
   color: #000;
   background: transparent;
-  width: 100%;
 }
 
 /* ── Dashed separator ─────────────────────────────────────────────────────── */

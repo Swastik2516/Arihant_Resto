@@ -48,10 +48,10 @@ function tableLabel(kot: KotData): string {
 }
 
 // ── Fixed-width KOT columns (matches receiptFormatter.ts exactly) ─────────────
-// Total width = 48: NAME=42, QTY=6
-const KOT_NAME = 42;
+// Total width = 42: NAME=36, QTY=6
+const KOT_NAME = 36;
 const KOT_QTY  =  6;
-const KOT_TOTAL = KOT_NAME + KOT_QTY; // 48
+const KOT_TOTAL = KOT_NAME + KOT_QTY; // 42
 
 function wrapKot(text: string, maxLen: number): string[] {
   const words = text.split(' ');

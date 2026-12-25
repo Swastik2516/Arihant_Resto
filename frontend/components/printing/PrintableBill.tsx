@@ -78,11 +78,12 @@ function paymentLabel(m: string) {
 }
 
 // ── Fixed-width column layout (matches receiptFormatter.ts exactly) ───────────
-// Total width = 48 chars: NAME=32, QTY=4, AMT=12
-const W_NAME = 32;
+// Total width = 42 chars: NAME=27, QTY=4, AMT=11
+// AMT=11 fits Rs.99999.00 (10 chars) with 1 space padding.
+const W_NAME = 27;
 const W_QTY  =  4;
-const W_AMT  = 12;
-const W_TOTAL = W_NAME + W_QTY + W_AMT; // 48
+const W_AMT  = 11;
+const W_TOTAL = W_NAME + W_QTY + W_AMT; // 42
 
 function colPad(s: string, width: number, right = false): string {
   const str = String(s);

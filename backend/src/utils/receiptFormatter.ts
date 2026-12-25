@@ -2,8 +2,10 @@ import { IKitchenOrder } from '../models/KitchenOrder';
 import { IBill } from '../models/Bill';
 import { IRestaurantSettings } from '../models/RestaurantSettings';
 
-// 80mm thermal printer — 48 usable chars at Font A (12×24 dots, 80mm roll)
-const WIDTH = 48;
+// 80mm thermal printer — Generic/Text GDI driver: safe usable width is 42 chars.
+// (48 chars at Courier New 10px overflows the 72mm printable area and clips
+// the rightmost columns. 42 chars × ~6px = 252px < 272px = 72mm.)
+const WIDTH = 42;
 
 function line(char = '-'): string { return char.repeat(WIDTH); }
 
@@ -88,7 +90,7 @@ export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false, waite
     line('-'),
   );
 
-  // KOT items: fixed 2-col — NAME(42) QTY(6), total=48
+  // KOT items: fixed 2-col — NAME(36) QTY(6), total=42
   const KOT_NAME_W = WIDTH - 6;
   const KOT_QTY_W  = 6;
   lines.push('ITEM'.padEnd(KOT_NAME_W) + 'QTY'.padStart(KOT_QTY_W));
@@ -155,11 +157,12 @@ export function formatBillReceipt(
   if (bill.tableNumber) lines.push(cols('Table No:', `T${String(bill.tableNumber).padStart(2, '0')}`));
   lines.push(line('-'));
 
-  // Items: NAME(left) QTY(4) AMT(right-aligned, 12 chars)
-  // Columns: name=WIDTH-4-12=32, qty=4, amt=12
-  const AMT_W  = 12;
+  // Items: NAME(left) QTY(4) AMT(right-aligned, 11 chars)
+  // Columns: name=WIDTH-4-11=27, qty=4, amt=11  (total=42)
+  // AMT_W=11 fits Rs.99999.00 (10 chars) with 1 space padding.
+  const AMT_W  = 11;
   const QTY_W  = 4;
-  const NAME_W = WIDTH - QTY_W - AMT_W;  // 32
+  const NAME_W = WIDTH - QTY_W - AMT_W;  // 27
   const hdr = 'ITEM'.padEnd(NAME_W) + 'QTY'.padStart(QTY_W) + 'AMOUNT'.padStart(AMT_W);
   lines.push(hdr);
   lines.push(line('-'));
