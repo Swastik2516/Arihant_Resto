@@ -22,7 +22,7 @@ const now = new Date().toLocaleString('en-IN', {
 });
 
 const receipt = [
-  center('ARIHANT RESTO'),
+  center('ARIHANT HOTEL'),
   center('KITCHEN ORDER TICKET'),
   line('='),
   cols('KOT#:', 'KOT-TEST-0001'),

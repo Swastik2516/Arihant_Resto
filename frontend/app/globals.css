@@ -332,81 +332,54 @@
    KOT-SPECIFIC STYLES
    ══════════════════════════════════════════════════════════════════════════════ */
 
-/* Order type banner — NEW ORDER / ADDITIONAL ORDER */
+/* TABLE: large bold centered */
+#thermal-print-root .rct-kot-table {
+  font-size: 20px;
+  font-weight: bold;
+  text-align: center;
+  margin: 1mm 0 0.5mm;
+  letter-spacing: 1px;
+}
+
+/* KOT: number + NEW ORDER/CHANGED */
+#thermal-print-root .rct-kot-number {
+  font-size: 18px;
+  font-weight: bold;
+  text-align: center;
+  margin: 0.5mm 0;
+  letter-spacing: 0.5px;
+}
+
+/* Order type (DINE IN / PARCEL etc.) */
+#thermal-print-root .rct-kot-type {
+  font-size: 15px;
+  font-weight: bold;
+  text-align: center;
+  margin: 0.5mm 0;
+  letter-spacing: 0.5px;
+}
+
+/* Date / time / staff line */
+#thermal-print-root .rct-kot-datetime {
+  font-size: 11px;
+  text-align: center;
+  margin: 0.5mm 0;
+}
+
+/* KOT pre block — larger font for kitchen readability */
+#thermal-print-root .kot-receipt .rct-pre {
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.5;
+}
+
+/* Order type banner — kept for backward compat */
 #thermal-print-root .rct-kot-banner {
   font-size: 14px;
   font-weight: bold;
   text-align: center;
   margin: 1mm 0;
   letter-spacing: 0.5px;
-}
-
-/* Column header row */
-#thermal-print-root .kot-col-header {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  font-weight: bold;
-}
-#thermal-print-root .kot-col-item-hdr { flex: 1; text-align: left; }
-#thermal-print-root .kot-col-qty-hdr  { width: 20%; text-align: right; }
-
-/* Each item block */
-#thermal-print-root .kot-item {
-  margin: 2mm 0;
-  page-break-inside: avoid;
-  break-inside: avoid;
-}
-#thermal-print-root .kot-item-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 2mm;
-}
-
-/* Item name — large and bold for kitchen readability */
-#thermal-print-root .kot-item-name {
-  flex: 1;
-  font-size: 14px;
-  font-weight: bold;
-  overflow-wrap: break-word;
-  word-break: break-word;
-  line-height: 1.35;
-}
-
-/* Quantity — largest element on KOT */
-#thermal-print-root .kot-item-qty {
-  font-size: 16px;
-  font-weight: bold;
-  white-space: nowrap;
-  min-width: 20%;
-  text-align: right;
-  line-height: 1.35;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Special cooking instructions */
-#thermal-print-root .kot-item-note {
-  font-size: 11px;
-  font-style: italic;
-  margin: 0.5mm 0 0 3mm;
-  line-height: 1.4;
-}
-
-/* Total qty row */
-#thermal-print-root .kot-total-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 13px;
-  font-weight: bold;
-  margin: 1mm 0;
-}
-#thermal-print-root .kot-total-label { flex: 1; }
-#thermal-print-root .kot-total-qty {
-  white-space: nowrap;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
 }
 
 /* KOT footer */

@@ -40,18 +40,15 @@ function istTime(iso?: string): string {
 }
 
 function tableLabel(kot: KotData): string {
-  if (kot.tableNumber != null)
-    return `T${String(kot.tableNumber).padStart(2, '0')}`;
-  if (kot.orderType === 'PARTY')    return 'Party';
-  if (kot.orderType === 'DELIVERY') return 'Delivery';
-  return 'Parcel';
+  if (kot.tableNumber != null) return String(kot.tableNumber);
+  if (kot.orderType === 'PARTY')    return 'PARTY';
+  if (kot.orderType === 'DELIVERY') return 'DELIVERY';
+  return 'PARCEL';
 }
 
-// ── Fixed-width KOT columns (matches receiptFormatter.ts exactly) ─────────────
-// Total width = 42: NAME=36, QTY=6
-const KOT_NAME = 36;
-const KOT_QTY  =  6;
-const KOT_TOTAL = KOT_NAME + KOT_QTY; // 42
+// ── Fixed-width KOT columns: QTY(6) left, ITEMS(36) right — total=42 ─────────
+const KOT_QTY_W  =  6;
+const KOT_NAME_W = 36;
 
 function wrapKot(text: string, maxLen: number): string[] {
   const words = text.split(' ');
@@ -68,33 +65,25 @@ function wrapKot(text: string, maxLen: number): string[] {
 }
 
 function kotLines(kot: KotData): string {
-  const SEP = '-'.repeat(KOT_TOTAL);
+  const SEP = '-'.repeat(KOT_QTY_W + KOT_NAME_W);
   const out: string[] = [];
 
-  // Column header
-  out.push('ITEM'.padEnd(KOT_NAME) + 'QTY'.padStart(KOT_QTY));
+  out.push('QTY'.padEnd(KOT_QTY_W) + 'ITEMS');
   out.push(SEP);
 
-  // Item rows
   for (const item of kot.items) {
     const label = item.variant && item.variant !== 'FULL'
       ? `${item.name} (${item.variant})` : item.name;
-    const nameLines = wrapKot(label, KOT_NAME);
-    out.push(nameLines[0].padEnd(KOT_NAME) + String(item.quantity).padStart(KOT_QTY));
+    const nameLines = wrapKot(label, KOT_NAME_W);
+    out.push(String(item.quantity).padEnd(KOT_QTY_W) + nameLines[0]);
     for (let i = 1; i < nameLines.length; i++) {
-      out.push(('  ' + nameLines[i]).padEnd(KOT_NAME) + ' '.repeat(KOT_QTY));
+      out.push(' '.repeat(KOT_QTY_W) + nameLines[i]);
     }
-    if (item.instructions) out.push('  ** ' + item.instructions);
+    if (item.instructions) out.push(' '.repeat(KOT_QTY_W) + '** ' + item.instructions);
+    out.push('');
   }
 
   out.push(SEP);
-
-  // Total qty
-  const totalQty = kot.items.reduce((s, i) => s + i.quantity, 0);
-  const tLabel = 'Total Qty';
-  const tVal   = String(totalQty);
-  out.push(tLabel + ' '.repeat(KOT_TOTAL - tLabel.length - tVal.length) + tVal);
-
   return out.join('\n');
 }
 
@@ -105,56 +94,15 @@ export default function PrintableKOT({ kot, isAdditional = false }: Props) {
     <div className="kot-receipt">
 
       {/* Header */}
-      <p className="rct-name">ARIHANTA HOTEL</p>
-      <p className="rct-tagline">PURE VEG FAMILY RESTAURANT</p>
-      <p className="rct-kot-sub">KITCHEN ORDER TICKET</p>
+      <p className="rct-name">ARIHANT HOTEL</p>
 
       <div className="rct-dash" />
 
-      {/* Meta */}
-      <table className="rct-meta">
-        <tbody>
-          <tr>
-            <td className="rct-meta-key">KOT No</td>
-            <td className="rct-meta-sep">:</td>
-            <td className="rct-meta-val">{kot.kotNumber}</td>
-          </tr>
-          <tr>
-            <td className="rct-meta-key">Order No</td>
-            <td className="rct-meta-sep">:</td>
-            <td className="rct-meta-val">{kot.orderNumber}</td>
-          </tr>
-          <tr>
-            <td className="rct-meta-key">Table</td>
-            <td className="rct-meta-sep">:</td>
-            <td className="rct-meta-val">{tableLabel(kot)}</td>
-          </tr>
-          <tr>
-            <td className="rct-meta-key">Date</td>
-            <td className="rct-meta-sep">:</td>
-            <td className="rct-meta-val">{istDate(kot.createdAt)}</td>
-          </tr>
-          <tr>
-            <td className="rct-meta-key">Time</td>
-            <td className="rct-meta-sep">:</td>
-            <td className="rct-meta-val">{istTime(kot.createdAt)}</td>
-          </tr>
-          {kot.waiterName && (
-            <tr>
-              <td className="rct-meta-key">Waiter</td>
-              <td className="rct-meta-sep">:</td>
-              <td className="rct-meta-val">{kot.waiterName}</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-
-      <div className="rct-dash" />
-
-      {/* Order type banner */}
-      <p className="rct-kot-banner">
-        {isAdditional ? '★ ADDITIONAL ORDER ★' : '★ NEW ORDER ★'}
-      </p>
+      {/* Large centered meta */}
+      <p className="rct-kot-table">TABLE: {tableLabel(kot)}</p>
+      <p className="rct-kot-number">KOT: {kot.kotNumber}&nbsp;&nbsp;({isAdditional ? 'CHANGED' : 'NEW ORDER'})</p>
+      <p className="rct-kot-type">{kot.orderType.replace('_', ' ')}</p>
+      <p className="rct-kot-datetime">{istDate(kot.createdAt)}&nbsp;&nbsp;{istTime(kot.createdAt)}{kot.waiterName ? `  (${kot.waiterName})` : ''}</p>
 
       <div className="rct-dash" />
 
@@ -162,9 +110,6 @@ export default function PrintableKOT({ kot, isAdditional = false }: Props) {
       <pre className="rct-pre">{kotLines(kot)}</pre>
 
       <div className="rct-dash" />
-
-      {/* Footer */}
-      <p className="rct-kot-footer">*** KITCHEN COPY ***</p>
     </div>
   );
 }

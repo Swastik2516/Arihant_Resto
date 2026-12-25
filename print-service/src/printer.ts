@@ -39,7 +39,7 @@ function txt(s: string): Buffer {
 // Lines the receiptFormatter explicitly centers by padding with spaces.
 // We detect them by exact match rather than fragile heuristics.
 const BOLD_CENTER_LINES = new Set([
-  'ARIHANT RESTO',
+  'ARIHANT HOTEL',
   'KITCHEN ORDER TICKET',
   'TAX INVOICE',
   '*** KITCHEN COPY ***',
@@ -56,6 +56,16 @@ const CENTER_LINES = new Set([
   'Visit us again.',
 ]);
 
+// KOT lines that need double-height bold (TABLE:, KOT:)
+function isKotLargeLine(trimmed: string): boolean {
+  return /^TABLE:\s*\S/.test(trimmed) || /^KOT:\s*\S/.test(trimmed);
+}
+
+// KOT item lines: QTY(1-3 digits) followed by spaces then item name
+function isKotItemLine(line: string): boolean {
+  return /^\d{1,3}\s{2,}\S/.test(line);
+}
+
 function buildEscpos(content: string): Buffer {
   const parts: Buffer[] = [CMD_INIT];
 
@@ -64,8 +74,21 @@ function buildEscpos(content: string): Buffer {
     const trimmed = line.trim();
 
     if (!trimmed) {
-      // Blank line — emit a single LF, do not center
       parts.push(Buffer.from([0x0a]));
+      continue;
+    }
+
+    // Double-height bold for TABLE: and KOT: lines
+    if (isKotLargeLine(trimmed)) {
+      const CMD_DH_ON  = Buffer.from([ESC, 0x21, 0x10]); // double height
+      const CMD_DH_OFF = Buffer.from([ESC, 0x21, 0x00]);
+      parts.push(CMD_ALIGN_CTR, CMD_BOLD_ON, CMD_DH_ON, txt(trimmed), CMD_DH_OFF, CMD_BOLD_OFF, CMD_ALIGN_LEFT);
+      continue;
+    }
+
+    // Bold for KOT item lines (qty + item name)
+    if (isKotItemLine(line)) {
+      parts.push(CMD_BOLD_ON, txt(line), CMD_BOLD_OFF);
       continue;
     }
 
@@ -79,12 +102,6 @@ function buildEscpos(content: string): Buffer {
       continue;
     }
 
-    // Centered address/phone lines: receiptFormatter pads them with leading
-    // spaces AND they do not contain a colon (colons appear in key:value rows).
-    // Guard: must have at least 2 leading spaces AND no colon AND not start
-    // with the item-indent pattern '  <letter>' used in KOT item rows.
-    // KOT item rows always have a right-aligned qty so they contain spaces
-    // between name and number — we skip those by checking for digit at end.
     const isAddressLine =
       line.startsWith('  ') &&
       !trimmed.includes(':') &&

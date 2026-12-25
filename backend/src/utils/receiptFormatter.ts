@@ -3,9 +3,8 @@ import { IBill } from '../models/Bill';
 import { IRestaurantSettings } from '../models/RestaurantSettings';
 
 // 80mm thermal printer — Generic/Text GDI driver: safe usable width is 42 chars.
-// (48 chars at Courier New 10px overflows the 72mm printable area and clips
-// the rightmost columns. 42 chars × ~6px = 252px < 272px = 72mm.)
 const WIDTH = 42;
+const RESTAURANT_NAME = 'ARIHANT HOTEL';
 
 function line(char = '-'): string { return char.repeat(WIDTH); }
 
@@ -65,59 +64,54 @@ function istNow(): string {
 export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false, waiterName?: string): string {
   const now = istNow();
   const [datePart, timePart] = now.split(', ');
-  const tableLabel = kot.tableNumber
-    ? `T${String(kot.tableNumber).padStart(2, '0')}`
-    : kot.orderType === 'PARTY' ? 'Party' : 'Parcel';
+
+  const tableDisplay = kot.tableNumber
+    ? String(kot.tableNumber)
+    : kot.orderType === 'PARTY' ? 'PARTY' : 'PARCEL';
+
+  const orderTypeDisplay = orderTypeLabel(kot.orderType).toUpperCase();
+  const staffName = waiterName || '';
+  const dateTimeStaff = `${datePart ?? now}  ${timePart ?? ''}${staffName ? `  (${staffName})` : ''}`;
 
   const lines: string[] = [
-    center('ARIHANTA HOTEL'),
-    center('PURE VEG FAMILY RESTAURANT'),
-    center('KITCHEN ORDER TICKET'),
+    '',
+    center(RESTAURANT_NAME),
+    '',
+    center(`TABLE: ${tableDisplay}`),
+    '',
+    center(`KOT: ${kot.kotNumber}  (${isAdditional ? 'CHANGED' : 'NEW ORDER'})`),
+    '',
+    center(orderTypeDisplay),
+    '',
+    center(dateTimeStaff),
     line('-'),
-    cols('KOT Number:', kot.kotNumber),
-    cols('Order Number:', kot.orderNumber),
-    cols('Date:', datePart ?? now),
-    cols('Time:', timePart ?? ''),
-    cols('Order Type:', orderTypeLabel(kot.orderType)),
-    cols('Table Number:', tableLabel),
+    // QTY col=6, ITEMS col=36 — QTY on left, ITEMS on right
+    'QTY'.padEnd(6) + 'ITEMS',
+    line('-'),
   ];
 
-  if (waiterName) lines.push(cols('Waiter:', waiterName));
+  // QTY(6) ITEMS — QTY left-aligned, item name left-aligned after gap
+  const QTY_W  = 6;
+  const ITEM_W = WIDTH - QTY_W; // 36
 
-  lines.push(
-    line('-'),
-    center(isAdditional ? '*** ADDITIONAL ORDER ***' : '*** NEW ORDER ***'),
-    line('-'),
-  );
-
-  // KOT items: fixed 2-col — NAME(36) QTY(6), total=42
-  const KOT_NAME_W = WIDTH - 6;
-  const KOT_QTY_W  = 6;
-  lines.push('ITEM'.padEnd(KOT_NAME_W) + 'QTY'.padStart(KOT_QTY_W));
-  lines.push(line('-'));
-
-  let totalQty = 0;
   for (const item of kot.items) {
-    totalQty += item.quantity;
     const label = item.variant && item.variant !== 'FULL'
       ? `${item.name} (${item.variant})`
       : item.name;
-    const nameLines = wrap(label, KOT_NAME_W);
-    // First line: name + qty in fixed columns
-    lines.push(nameLines[0].padEnd(KOT_NAME_W) + String(item.quantity).padStart(KOT_QTY_W));
-    // Continuation lines: indent, blank qty column
+    const nameLines = wrap(label, ITEM_W);
+    lines.push(String(item.quantity).padEnd(QTY_W) + nameLines[0]);
     for (let i = 1; i < nameLines.length; i++) {
-      lines.push(('  ' + nameLines[i]).padEnd(KOT_NAME_W) + ' '.repeat(KOT_QTY_W));
+      lines.push(' '.repeat(QTY_W) + nameLines[i]);
     }
     if (item.instructions) {
-      wrap(`  ** ${item.instructions}`, WIDTH).forEach(l => lines.push(l));
+      wrap(`** ${item.instructions}`, ITEM_W).forEach(l =>
+        lines.push(' '.repeat(QTY_W) + l)
+      );
     }
+    lines.push('');
   }
 
   lines.push(line('-'));
-  lines.push(cols('Total Qty:', String(totalQty)));
-  lines.push(line('-'));
-  lines.push(center('*** KITCHEN COPY ***'));
   lines.push('');
 
   return lines.join('\n');
@@ -135,7 +129,7 @@ export function formatBillReceipt(
     : orderTypeLabel(bill.orderType);
 
   const lines: string[] = [
-    center(settings.restaurantName || 'ARIHANTA HOTEL'),
+    center(settings.restaurantName || RESTAURANT_NAME),
     center(settings.tagline || 'PURE VEG FAMILY RESTAURANT'),
   ];
 
