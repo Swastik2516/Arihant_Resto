@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
-import { usePrintStatus } from '@/hooks/usePrintStatus';
+import { useThermalPrint } from '@/hooks/useThermalPrint';
+import { type KotData } from '@/components/printing/PrintableKOT';
+import { type BillData } from '@/components/printing/PrintableBill';
 
 interface Category { _id: string; name: string }
 interface FoodItem {
@@ -65,15 +67,7 @@ export default function NewOrderPage() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const { statusLabel, errorMessage: printError, trackJob } = usePrintStatus();
-
-  // Derive print status message
-  const printStatusMsg =
-    statusLabel === 'queued'   ? 'Print job queued…' :
-    statusLabel === 'printing' ? 'Printing…' :
-    statusLabel === 'printed'  ? 'Printed ✓' :
-    statusLabel === 'failed'   ? `Printing failed – ${printError ?? 'check printer'}` :
-    null;
+  const { printBill, printKot, portal } = useThermalPrint();
 
   useEffect(() => {
     let active = true;
@@ -178,14 +172,26 @@ export default function NewOrderPage() {
       setCurrentOrder(order);
 
       if (sendToKitchen && order) {
-        // POST KOT — backend returns the saved KOT object
-        const kot = await apiPost<{ _id: string; kotNumber: string; printQueued?: boolean; printJobId?: string }>(`/api/orders/${order._id}/kot`, {});
-        // Refresh order so kotSentQty is up to date
+        const kotRaw = await apiPost<{
+          _id: string; kotNumber: string; orderNumber: string;
+          tableNumber?: number; orderType: string;
+          items: { name: string; variant: string; quantity: number; instructions?: string }[];
+          createdAt?: string;
+        }>(`/api/orders/${order._id}/kot`, {});
         const refreshed = await apiGet<ExistingOrder>(`/api/orders/${order._id}`);
         setCurrentOrder(refreshed);
         setCart([]);
-        setMessage(`${kot.kotNumber} sent to kitchen.`);
-        if (kot.printJobId) trackJob(kot.printJobId);
+        setMessage(`${kotRaw.kotNumber} sent to kitchen.`);
+        // Build KotData and trigger window.print()
+        const kotData: KotData = {
+          kotNumber:   kotRaw.kotNumber,
+          orderNumber: kotRaw.orderNumber,
+          tableNumber: kotRaw.tableNumber,
+          orderType:   kotRaw.orderType,
+          items:       kotRaw.items,
+          createdAt:   kotRaw.createdAt,
+        };
+        void printKot(kotData, order.status !== 'PENDING');
       } else {
         setCart([]);
         setMessage(currentOrder ? `${order.orderNumber} updated.` : `${order.orderNumber} saved.`);
@@ -205,13 +211,12 @@ export default function NewOrderPage() {
     setBusy(true);
     setMessage('');
     try {
-      // POST bill with idempotency key — safe to call multiple times for the same order
-      const bill = await apiPost<{ _id: string; invoiceNumber: string; printJobId?: string }>('/api/bills', {
+      const billRaw = await apiPost<BillData>('/api/bills', {
         orderId: currentOrder._id,
         idempotencyKey: `bill-${currentOrder._id}`,
       });
-      setMessage(`${bill.invoiceNumber} generated.`);
-      if (bill.printJobId) trackJob(bill.printJobId);
+      setMessage(`${billRaw.invoiceNumber} generated.`);
+      void printBill(billRaw, false);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Unable to generate bill');
     } finally {
@@ -223,6 +228,7 @@ export default function NewOrderPage() {
 
   return (
     <>
+      {portal}
       <div className="space-y-5">
         <div>
           <h2 className="text-xl font-bold text-brand-ink">
@@ -238,18 +244,6 @@ export default function NewOrderPage() {
         {message && (
           <p role="status" className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-brand-ink">
             {message}
-          </p>
-        )}
-
-        {printStatusMsg && (
-          <p role="status" className={`rounded-lg border px-4 py-3 text-sm ${
-            statusLabel === 'failed'
-              ? 'border-red-200 bg-red-50 text-red-700'
-              : statusLabel === 'printed'
-              ? 'border-green-200 bg-green-50 text-green-700'
-              : 'border-blue-200 bg-blue-50 text-blue-700'
-          }`}>
-            {printStatusMsg}
           </p>
         )}
 

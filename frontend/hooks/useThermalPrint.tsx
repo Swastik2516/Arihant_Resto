@@ -4,16 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import PrintableBill, { type BillData } from '@/components/printing/PrintableBill';
 import PrintableKOT,  { type KotData }  from '@/components/printing/PrintableKOT';
-import { buildBillEscPos, buildKotEscPos } from '@/lib/escpos';
-import { useQzTray } from '@/hooks/useQzTray';
-
-export type PrintMode = 'escpos' | 'browser';
 
 type PrintJob =
   | { type: 'bill'; bill: BillData; isDuplicate: boolean }
   | { type: 'kot';  kot: KotData;  isAdditional: boolean };
 
-// ── Browser-print constants ──────────────────────────────────────────────────
 const CSS_PX_PER_MM  = 96 / 25.4;
 const CUTTER_FEED_MM = 4;
 let globalJobSeq = 0;
@@ -30,19 +25,7 @@ function removePageRule(): void {
   document.getElementById('thermal-page-rule')?.remove();
 }
 
-// ── Hook ─────────────────────────────────────────────────────────────────────
-export interface ThermalPrintResult {
-  ok: boolean;
-  mode: PrintMode;
-  error?: string;
-}
-
 export function useThermalPrint() {
-  const { printMode, sendEscPos, selectedPrinter, status } = useQzTray();
-
-  const [lastResult, setLastResult] = useState<ThermalPrintResult | null>(null);
-
-  // ── Browser-print state (portal) ───────────────────────────────────────────
   const [job, setJob]                     = useState<PrintJob | null>(null);
   const [portalMounted, setPortalMounted] = useState(false);
   const portalRootRef = useRef<HTMLDivElement | null>(null);
@@ -50,7 +33,7 @@ export function useThermalPrint() {
   const printingRef   = useRef(false);
   const jobSeqRef     = useRef(0);
 
-  // ── Portal lifecycle (browser mode only) ───────────────────────────────────
+  // Create / destroy the off-screen portal root
   useEffect(() => {
     if (!job) {
       portalRootRef.current?.remove();
@@ -67,7 +50,8 @@ export function useThermalPrint() {
     setPortalMounted(true);
   }, [job]);
 
-  // ── Browser measure → print ─────────────────────────────────────────────────
+  // Wait for fonts + two rAFs so the browser has fully laid out the receipt,
+  // then measure → inject @page size → window.print()
   useEffect(() => {
     if (!portalMounted || !job || printingRef.current) return;
 
@@ -90,12 +74,13 @@ export function useThermalPrint() {
             const heightMm = receiptRef.current.scrollHeight / CSS_PX_PER_MM;
             injectPageRule(heightMm);
 
-            const cleanup = () => {
+            window.addEventListener('afterprint', function cleanup() {
               if (jobSeqRef.current !== thisSeq) return;
               printingRef.current = false;
               setJob(null);
-            };
-            window.addEventListener('afterprint', cleanup, { once: true });
+              window.removeEventListener('afterprint', cleanup);
+            });
+
             window.print();
             printingRef.current = false;
           });
@@ -108,65 +93,14 @@ export function useThermalPrint() {
     };
   }, [portalMounted, job]);
 
-  // ── ESC/POS print path ─────────────────────────────────────────────────────
-  const escPosPrint = useCallback(async (base64: string): Promise<ThermalPrintResult> => {
-    if (!selectedPrinter) {
-      return {
-        ok: false, mode: 'escpos',
-        error: 'No printer selected. Go to Settings → Printer Setup to choose a printer.',
-      };
-    }
-    if (status !== 'connected') {
-      return {
-        ok: false, mode: 'escpos',
-        error: 'QZ Tray is not connected. Open Settings → Printer Setup and click Connect.',
-      };
-    }
-    try {
-      await sendEscPos(base64);
-      return { ok: true, mode: 'escpos' };
-    } catch (e) {
-      return {
-        ok: false, mode: 'escpos',
-        error: e instanceof Error ? e.message : 'ESC/POS print failed',
-      };
-    }
-  }, [selectedPrinter, status, sendEscPos]);
-
-  // ── Public API ─────────────────────────────────────────────────────────────
-  const printBill = useCallback(async (bill: BillData, isDuplicate = false): Promise<ThermalPrintResult> => {
-    if (printMode === 'escpos') {
-      const base64 = buildBillEscPos(bill, isDuplicate);
-      const result = await escPosPrint(base64);
-      setLastResult(result);
-      if (!result.ok) {
-        console.warn('[ThermalPrint] ESC/POS failed, falling back to browser print:', result.error);
-        setJob({ type: 'bill', bill, isDuplicate });
-        return { ...result, mode: 'browser' };
-      }
-      return result;
-    }
+  const printBill = useCallback((bill: BillData, isDuplicate = false) => {
     setJob({ type: 'bill', bill, isDuplicate });
-    return { ok: true, mode: 'browser' };
-  }, [printMode, escPosPrint]);
+  }, []);
 
-  const printKot = useCallback(async (kot: KotData, isAdditional = false): Promise<ThermalPrintResult> => {
-    if (printMode === 'escpos') {
-      const base64 = buildKotEscPos({ ...kot, isAdditional });
-      const result = await escPosPrint(base64);
-      setLastResult(result);
-      if (!result.ok) {
-        console.warn('[ThermalPrint] ESC/POS failed, falling back to browser print:', result.error);
-        setJob({ type: 'kot', kot, isAdditional });
-        return { ...result, mode: 'browser' };
-      }
-      return result;
-    }
+  const printKot = useCallback((kot: KotData, isAdditional = false) => {
     setJob({ type: 'kot', kot, isAdditional });
-    return { ok: true, mode: 'browser' };
-  }, [printMode, escPosPrint]);
+  }, []);
 
-  // ── Portal (browser mode) ──────────────────────────────────────────────────
   const portal =
     portalMounted && portalRootRef.current && job
       ? createPortal(
@@ -181,5 +115,5 @@ export function useThermalPrint() {
         )
       : null;
 
-  return { printBill, printKot, portal, lastResult };
+  return { printBill, printKot, portal };
 }

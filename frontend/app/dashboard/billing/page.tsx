@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
 import { type BillData } from '@/components/printing/PrintableBill';
-import { usePrintStatus } from '@/hooks/usePrintStatus';
+import { useThermalPrint } from '@/hooks/useThermalPrint';
 
 interface Payment {
   _id: string;
@@ -26,14 +26,7 @@ export default function BillingPage() {
   const [confirmReference, setConfirmReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const { statusLabel, errorMessage: printError, trackJob } = usePrintStatus();
-
-  const printStatusMsg =
-    statusLabel === 'queued'   ? 'Print job queued…' :
-    statusLabel === 'printing' ? 'Printing…' :
-    statusLabel === 'printed'  ? 'Printed ✓' :
-    statusLabel === 'failed'   ? `Printing failed – ${printError ?? 'check printer'}` :
-    null;
+  const { printBill, portal } = useThermalPrint();
 
   async function loadBills() {
     try {
@@ -123,9 +116,10 @@ export default function BillingPage() {
     setBusy(true);
     setMessage('');
     try {
-      const result = await apiPost<{ printJobId?: string }>(`/api/bills/${bill._id}/reprint`, {});
-      setMessage(`Reprint queued for ${bill.invoiceNumber}.`);
-      if (result.printJobId) trackJob(result.printJobId);
+      // Increment reprint counter on backend, then print the latest bill data
+      const updated = await apiPost<BillData>(`/api/bills/${bill._id}/reprint`, {});
+      setMessage(`Reprinting ${bill.invoiceNumber}…`);
+      printBill(updated, true);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Reprint failed');
     } finally {
@@ -138,6 +132,7 @@ export default function BillingPage() {
 
   return (
     <>
+      {portal}
       <div className="space-y-5">
         <div>
           <h2 className="text-xl font-bold text-brand-ink">Billing</h2>
@@ -147,18 +142,6 @@ export default function BillingPage() {
         {message && (
           <p role="status" className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-brand-ink">
             {message}
-          </p>
-        )}
-
-        {printStatusMsg && (
-          <p role="status" className={`rounded-lg border px-4 py-3 text-sm ${
-            statusLabel === 'failed'
-              ? 'border-red-200 bg-red-50 text-red-700'
-              : statusLabel === 'printed'
-              ? 'border-green-200 bg-green-50 text-green-700'
-              : 'border-blue-200 bg-blue-50 text-blue-700'
-          }`}>
-            {printStatusMsg}
           </p>
         )}
 
