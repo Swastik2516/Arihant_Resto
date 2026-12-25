@@ -16,7 +16,8 @@
     "seed:tables": "tsx scripts/seedTables.ts",
     "seed:menu": "tsx scripts/seedMenu.ts",
     "test:print:auth": "tsx scripts/testPrintAuth.ts",
-    "diag:print": "tsx scripts/diagPrintService.ts"
+    "diag:print": "tsx scripts/diagPrintService.ts",
+    "test:receipt": "tsx scripts/testReceiptFormat.ts"
   },
   "keywords": [],
   "type": "commonjs",
