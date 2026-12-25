@@ -22,12 +22,6 @@ const CMD_BOLD_OFF    = Buffer.from([ESC, 0x45, 0x00]);
 const CMD_FEED        = Buffer.from([ESC, 0x64, 0x04]);   // feed 4 lines
 const CMD_CUT         = Buffer.from([GS,  0x56, 0x42, 0x03]); // partial cut
 
-// Generic/Text Only driver — does not understand ESC/POS.
-// Match case-insensitively; also catches "Generic / Text Only" with spaces.
-function isGenericText(printer: string): boolean {
-  return /generic.*text/i.test(printer);
-}
-
 function txt(s: string): Buffer {
   return Buffer.from(s + '\n', 'latin1');
 }
@@ -147,23 +141,37 @@ export async function getInstalledPrinters(): Promise<string[]> {
  * because the spooler may have already accepted the job, and a fallback would
  * cause a duplicate physical receipt.
  */
+/**
+ * Ensure the printer is not set to Work Offline in Windows.
+ * The Shreyans SRS89C-U on Generic/Text Only sometimes gets set offline
+ * after a USB reconnect. This clears it before each print job.
+ */
+async function ensurePrinterOnline(printerName: string): Promise<void> {
+  try {
+    const escaped = printerName.replace(/'/g, "''");
+    await execAsync(
+      `powershell -NoProfile -ExecutionPolicy Bypass -Command "$p = Get-WmiObject Win32_Printer -Filter \"Name='${escaped}'\"; if ($p -and $p.WorkOffline) { $p.WorkOffline = $false; $p.Put() | Out-Null }"`,
+      { timeout: 5000 }
+    );
+  } catch { /* non-fatal — proceed with print attempt */ }
+}
+
 export async function printText(text: string, printerName: string, copies = 1): Promise<void> {
   const printer = (printerName || config.printerName).trim();
-  const useGeneric = isGenericText(printer);
 
-  // Generic/Text Only: send plain ASCII + form-feed via TEXT datatype.
-  // ESC/POS bytes are meaningless to this GDI driver and corrupt the output.
-  const data = useGeneric
-    ? Buffer.from(text + '\n\f', 'ascii')   // \f = form feed = eject/cut
-    : buildEscpos(text);
-
-  const datatype = useGeneric ? 'TEXT' : 'RAW';
+  // Always send RAW ESC/POS.
+  // The Generic/Text Only driver on this machine uses PrintJobDataType=RAW
+  // which passes bytes unchanged to the Shreyans SRS89C-U hardware.
+  // ESC/POS commands are interpreted directly by the printer firmware.
+  const data = buildEscpos(text);
   const tmpBin = path.join(os.tmpdir(), `arihant-${Date.now()}.bin`);
+
+  await ensurePrinterOnline(printer);
 
   try {
     fs.writeFileSync(tmpBin, data);
     for (let i = 0; i < copies; i++) {
-      await sendRaw(tmpBin, printer, datatype);
+      await sendRaw(tmpBin, printer, 'RAW');
     }
   } finally {
     try { fs.unlinkSync(tmpBin); } catch { /* ignore */ }
