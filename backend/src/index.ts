@@ -27,10 +27,24 @@ const isProd = process.env.NODE_ENV === 'production';
 // ── Security headers ─────────────────────────────────────────────────────────
 app.use(helmet());
 
-// ── CORS — only allow the configured frontend origin ────────────────────────
+// ── CORS — allow all configured frontend origins (space-separated list) ─────
+// FRONTEND_URL may be a single origin or a space-separated list, e.g.:
+//   http://localhost:3000 https://arihant-resto.vercel.app
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
+  .split(' ')
+  .map(o => o.trim())
+  .filter(Boolean);
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
-  credentials: true,          // required for cookies
+  origin: (origin, callback) => {
+    // Allow server-to-server requests (no Origin header) and listed origins
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error(`CORS: origin ${origin} not allowed`));
+    }
+  },
+  credentials: true,   // required for cookies
 }));
 
 // ── Body & cookie parsing ────────────────────────────────────────────────────

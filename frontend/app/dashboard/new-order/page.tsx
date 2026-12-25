@@ -205,17 +205,13 @@ export default function NewOrderPage() {
     setBusy(true);
     setMessage('');
     try {
-      // POST bill with idempotency key — safe to call multiple times
-      const saved = await apiPost<{ _id: string; invoiceNumber: string; items?: unknown[]; printJobId?: string }>('/api/bills', {
+      // POST bill with idempotency key — safe to call multiple times for the same order
+      const bill = await apiPost<{ _id: string; invoiceNumber: string; printJobId?: string }>('/api/bills', {
         orderId: currentOrder._id,
         idempotencyKey: `bill-${currentOrder._id}`,
       });
-      // Ensure we have the full bill object (idempotency may return partial)
-      const bill = (saved.items?.length
-        ? saved
-        : await apiGet<{ _id: string; invoiceNumber: string; printJobId?: string }>(`/api/bills/${saved._id}`)) as { _id: string; invoiceNumber: string; printJobId?: string };
       setMessage(`${bill.invoiceNumber} generated.`);
-      if (saved.printJobId) trackJob(saved.printJobId);
+      if (bill.printJobId) trackJob(bill.printJobId);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Unable to generate bill');
     } finally {

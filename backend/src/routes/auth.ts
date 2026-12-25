@@ -17,7 +17,10 @@ export function getCookieOptions() {
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: (isProd ? 'strict' : 'lax') as 'strict' | 'lax',
+    // 'lax' works correctly with Next.js server-side rewrites:
+    // the cookie is stored under the Vercel domain and sent same-site.
+    // 'strict' would block it on the first request after a cross-origin redirect.
+    sameSite: 'lax' as const,
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
     path: '/',
   };
