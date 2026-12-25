@@ -86,9 +86,13 @@ export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false, waite
     line('-'),
     center(isAdditional ? '*** ADDITIONAL ORDER ***' : '*** NEW ORDER ***'),
     line('-'),
-    cols('ITEM', 'QTY'),
-    line('-'),
   );
+
+  // KOT items: fixed 2-col — NAME(42) QTY(6), total=48
+  const KOT_NAME_W = WIDTH - 6;
+  const KOT_QTY_W  = 6;
+  lines.push('ITEM'.padEnd(KOT_NAME_W) + 'QTY'.padStart(KOT_QTY_W));
+  lines.push(line('-'));
 
   let totalQty = 0;
   for (const item of kot.items) {
@@ -96,9 +100,13 @@ export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false, waite
     const label = item.variant && item.variant !== 'FULL'
       ? `${item.name} (${item.variant})`
       : item.name;
-    const nameLines = wrap(label, WIDTH - 6);
-    lines.push(cols(`  ${nameLines[0]}`, String(item.quantity)));
-    for (let i = 1; i < nameLines.length; i++) lines.push(`  ${nameLines[i]}`);
+    const nameLines = wrap(label, KOT_NAME_W);
+    // First line: name + qty in fixed columns
+    lines.push(nameLines[0].padEnd(KOT_NAME_W) + String(item.quantity).padStart(KOT_QTY_W));
+    // Continuation lines: indent, blank qty column
+    for (let i = 1; i < nameLines.length; i++) {
+      lines.push(('  ' + nameLines[i]).padEnd(KOT_NAME_W) + ' '.repeat(KOT_QTY_W));
+    }
     if (item.instructions) {
       wrap(`  ** ${item.instructions}`, WIDTH).forEach(l => lines.push(l));
     }
@@ -162,14 +170,16 @@ export function formatBillReceipt(
       : item.name;
     const amt = money(item.totalPaise).padStart(AMT_W);
     const nameLines = wrap(label, NAME_W);
-    // First line: name + qty + amount
+    // First line: name + qty + amount in fixed columns
     lines.push(
       nameLines[0].padEnd(NAME_W) +
       String(item.quantity).padStart(QTY_W) +
       amt
     );
-    // Continuation lines: name only
-    for (let i = 1; i < nameLines.length; i++) lines.push(nameLines[i]);
+    // Continuation lines: indent 2 spaces, blank qty+amt columns
+    for (let i = 1; i < nameLines.length; i++) {
+      lines.push(('  ' + nameLines[i]).padEnd(NAME_W) + ' '.repeat(QTY_W + AMT_W));
+    }
   }
 
   lines.push(line('-'));

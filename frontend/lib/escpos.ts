@@ -97,35 +97,43 @@ function twoCol(left: string, right: string): string {
 }
 
 /*
- * Three-column item row for bill: name | qty | amount
- * Widths: name=32, qty=4, amount=12  (total=48)
+ * Three-column item row: ITEM NAME (left) | QTY (right) | PRICE (right)
+ * Fixed widths that sum to exactly COLS=48:
+ *   name = 30 chars  (left-aligned, wraps to next lines)
+ *   qty  =  4 chars  (right-aligned)
+ *   amt  = 14 chars  (right-aligned, fits Rs.99999.00)
+ * Continuation lines indent by 2 spaces so wrapped text is visually grouped.
  */
-const W_NAME = 32;
-const W_QTY  = 4;
-const W_AMT  = 12;
+const W_NAME = 30;
+const W_QTY  =  4;
+const W_AMT  = 14;  // 30+4+14 = 48
 
 function billItemRow(name: string, qty: number, amt: string): string[] {
+  // Wrap name into W_NAME-char segments
   const words = name.split(' ');
   const nameLines: string[] = [];
   let cur = '';
   for (const w of words) {
+    const word = w.slice(0, W_NAME); // hard-truncate single words longer than column
     if (cur.length === 0) {
-      cur = w.slice(0, W_NAME);
-    } else if (cur.length + 1 + w.length <= W_NAME) {
-      cur += ' ' + w;
+      cur = word;
+    } else if (cur.length + 1 + word.length <= W_NAME) {
+      cur += ' ' + word;
     } else {
       nameLines.push(cur);
-      cur = w.slice(0, W_NAME);
+      cur = word;
     }
   }
   if (cur) nameLines.push(cur);
 
   const rows: string[] = [];
-  nameLines.forEach((line, i) => {
+  nameLines.forEach((seg, i) => {
     if (i === 0) {
-      rows.push(line.padEnd(W_NAME) + String(qty).padStart(W_QTY) + amt.padStart(W_AMT));
+      // First line carries qty and amount in fixed columns
+      rows.push(seg.padEnd(W_NAME) + String(qty).padStart(W_QTY) + amt.padStart(W_AMT));
     } else {
-      rows.push(line);
+      // Continuation: indent 2 spaces, qty+amt columns are blank spaces
+      rows.push(('  ' + seg).padEnd(W_NAME) + repeat(' ', W_QTY + W_AMT));
     }
   });
   return rows;
@@ -333,9 +341,8 @@ export function buildBillEscPos(bill: EscPosBillData, isDuplicate = false): stri
 
   // ── Grand total ───────────────────────────────────────────────────────────
   buf.line(dashedLine());
-  buf.boldOn().doubleOn();
-  buf.line(twoCol('GRAND TOTAL', rs(bill.grandTotalPaise)));
-  buf.doubleOff().boldOff();
+  // Bold-only (no doubleOn) so fixed-column layout is preserved at 48 chars
+  buf.boldOn().line(twoCol('GRAND TOTAL', rs(bill.grandTotalPaise))).boldOff();
   buf.line(dashedLine());
 
   // ── Payment ───────────────────────────────────────────────────────────────
@@ -377,6 +384,7 @@ export function buildKotEscPos(data: EscPosKotData): string {
   // ── Header ────────────────────────────────────────────────────────────────
   buf.alignCenter()
      .boldOn().doubleOn().line('ARIHANTA HOTEL').doubleOff().boldOff()
+     .boldOn().line('PURE VEG FAMILY RESTAURANT').boldOff()
      .boldOn().line('KITCHEN ORDER TICKET').boldOff();
 
   buf.alignLeft().line(dashedLine());
