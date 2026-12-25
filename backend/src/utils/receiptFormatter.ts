@@ -2,8 +2,8 @@ import { IKitchenOrder } from '../models/KitchenOrder';
 import { IBill } from '../models/Bill';
 import { IRestaurantSettings } from '../models/RestaurantSettings';
 
-// 80mm thermal printer — ~42 usable chars at 12cpi
-const WIDTH = 42;
+// 80mm thermal printer — 48 usable chars at Font A (12×24 dots, 80mm roll)
+const WIDTH = 48;
 
 function line(char = '-'): string { return char.repeat(WIDTH); }
 
@@ -147,45 +147,54 @@ export function formatBillReceipt(
   if (bill.tableNumber) lines.push(cols('Table No:', `T${String(bill.tableNumber).padStart(2, '0')}`));
   lines.push(line('-'));
 
-  // Items header: ITEM col + QTY + PRICE
-  const priceW = 16;
-  const nameW = WIDTH - 6 - priceW;
-  lines.push(cols('ITEM'.padEnd(nameW) + '  QTY', 'PRICE'));
+  // Items: NAME(left) QTY(4) AMT(right-aligned, 10 chars)
+  // Columns: name=WIDTH-4-10=34, qty=4, amt=10
+  const AMT_W  = 10;
+  const QTY_W  = 4;
+  const NAME_W = WIDTH - QTY_W - AMT_W;  // 34
+  const hdr = 'ITEM'.padEnd(NAME_W) + 'QTY'.padStart(QTY_W) + 'AMOUNT'.padStart(AMT_W);
+  lines.push(hdr);
   lines.push(line('-'));
 
   for (const item of bill.items) {
     const label = item.variant && item.variant !== 'FULL'
       ? `${item.name} (${item.variant})`
       : item.name;
-    const nameLines = wrap(label, nameW);
-    const amt = money(item.totalPaise);
-    lines.push(cols(`${nameLines[0].padEnd(nameW)}  ${String(item.quantity).padStart(3)}`, amt));
-    for (let i = 1; i < nameLines.length; i++) lines.push(`  ${nameLines[i]}`);
+    const amt = money(item.totalPaise).padStart(AMT_W);
+    const nameLines = wrap(label, NAME_W);
+    // First line: name + qty + amount
+    lines.push(
+      nameLines[0].padEnd(NAME_W) +
+      String(item.quantity).padStart(QTY_W) +
+      amt
+    );
+    // Continuation lines: name only
+    for (let i = 1; i < nameLines.length; i++) lines.push(nameLines[i]);
   }
 
   lines.push(line('-'));
   lines.push(cols('Subtotal:', money(bill.subtotalPaise)));
   if (bill.discountPaise > 0)      lines.push(cols('Discount:', `-${money(bill.discountPaise)}`));
-  if (bill.parcelChargePaise > 0)  lines.push(cols('Delivery Charges:', money(bill.parcelChargePaise)));
+  if (bill.parcelChargePaise > 0)  lines.push(cols('Parcel Charge:', money(bill.parcelChargePaise)));
 
   if (bill.cgstPaise > 0) {
     const r = bill.gstRatePercent / 2;
-    lines.push(cols(`GST CGST @${r}%:`, money(bill.cgstPaise)));
-    lines.push(cols(`GST SGST @${r}%:`, money(bill.sgstPaise)));
+    lines.push(cols(`CGST @${r}%:`, money(bill.cgstPaise)));
+    lines.push(cols(`SGST @${r}%:`, money(bill.sgstPaise)));
   } else if (bill.igstPaise > 0) {
-    lines.push(cols(`GST IGST @${bill.gstRatePercent}%:`, money(bill.igstPaise)));
+    lines.push(cols(`IGST @${bill.gstRatePercent}%:`, money(bill.igstPaise)));
   }
 
-  if (bill.roundOffPaise !== 0) lines.push(cols('Round off:', money(bill.roundOffPaise)));
+  if (bill.roundOffPaise !== 0) lines.push(cols('Round Off:', money(bill.roundOffPaise)));
 
-  lines.push(line('-'));
-  lines.push(cols('Grand Total:', money(bill.grandTotalPaise)));
-  lines.push(line('-'));
+  lines.push(line('='));
+  lines.push(cols('GRAND TOTAL:', money(bill.grandTotalPaise)));
+  lines.push(line('='));
 
   const showMethod = bill.paymentMethod && bill.paymentMethod.toUpperCase() !== 'PENDING';
   if (showMethod) lines.push(cols('Payment Mode:', bill.paymentMethod));
   if (bill.paidPaise > 0) lines.push(cols('Paid Amount:', money(bill.paidPaise)));
-  if (bill.balancePaise > 0) lines.push(cols('Balance Due:', money(bill.balancePaise)));
+  if (bill.balancePaise > 0) lines.push(cols('** Balance Due:', money(bill.balancePaise)));
   lines.push(cols('Status:', bill.paymentStatus));
 
   lines.push(line('-'));

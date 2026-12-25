@@ -122,8 +122,7 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
           <tr>
             <th className="rct-col-item">Item</th>
             <th className="rct-col-qty">Qty</th>
-            <th className="rct-col-rate">Rate</th>
-            <th className="rct-col-amt">Amt</th>
+            <th className="rct-col-amt">Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -134,7 +133,6 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
               <tr key={idx} className="rct-item-row">
                 <td className="rct-col-item">{label}</td>
                 <td className="rct-col-qty">{item.quantity}</td>
-                <td className="rct-col-rate">{rs(item.unitPricePaise)}</td>
                 <td className="rct-col-amt">{rs(item.totalPaise)}</td>
               </tr>
             );
@@ -147,14 +145,14 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
       {/* Summary */}
       <table className="rct-summary">
         <tbody>
-          <tr><td className="rct-sum-key">Subtotal</td><td className="rct-sum-val">{rs(bill.subtotalPaise)}</td></tr>
+          <tr><td className="rct-sum-key rct-sum-bold">Subtotal</td><td className="rct-sum-val">{rs(bill.subtotalPaise)}</td></tr>
           {bill.discountPaise > 0 && <tr><td className="rct-sum-key">Discount</td><td className="rct-sum-val">- {rs(bill.discountPaise)}</td></tr>}
-          {bill.parcelChargePaise > 0 && <tr><td className="rct-sum-key">Delivery Charge</td><td className="rct-sum-val">{rs(bill.parcelChargePaise)}</td></tr>}
+          {bill.parcelChargePaise > 0 && <tr><td className="rct-sum-key">Parcel Charge</td><td className="rct-sum-val">{rs(bill.parcelChargePaise)}</td></tr>}
           {bill.cgstPaise > 0 && <>
-            <tr><td className="rct-sum-key">CGST @{halfGst}%</td><td className="rct-sum-val">{rs(bill.cgstPaise)}</td></tr>
-            <tr><td className="rct-sum-key">SGST @{halfGst}%</td><td className="rct-sum-val">{rs(bill.sgstPaise)}</td></tr>
+            <tr><td className="rct-sum-key rct-sum-bold">CGST @{halfGst}%</td><td className="rct-sum-val">{rs(bill.cgstPaise)}</td></tr>
+            <tr><td className="rct-sum-key rct-sum-bold">SGST @{halfGst}%</td><td className="rct-sum-val">{rs(bill.sgstPaise)}</td></tr>
           </>}
-          {bill.igstPaise > 0 && <tr><td className="rct-sum-key">IGST @{bill.gstRatePercent}%</td><td className="rct-sum-val">{rs(bill.igstPaise)}</td></tr>}
+          {bill.igstPaise > 0 && <tr><td className="rct-sum-key rct-sum-bold">IGST @{bill.gstRatePercent}%</td><td className="rct-sum-val">{rs(bill.igstPaise)}</td></tr>}
           {bill.roundOffPaise !== 0 && <tr><td className="rct-sum-key">Round Off</td><td className="rct-sum-val">{rs(bill.roundOffPaise)}</td></tr>}
         </tbody>
       </table>
@@ -174,9 +172,9 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
         <tbody>
           {showPayment && <tr><td className="rct-sum-key">Payment Mode</td><td className="rct-sum-val rct-sum-bold">{paymentLabel(bill.paymentMethod)}</td></tr>}
           {bill.paidPaise > 0 && <tr><td className="rct-sum-key">Paid Amount</td><td className="rct-sum-val">{rs(bill.paidPaise)}</td></tr>}
-          {bill.balancePaise > 0 && <tr><td className="rct-sum-key">Balance Due</td><td className="rct-sum-val rct-sum-bold">{rs(bill.balancePaise)}</td></tr>}
+          {bill.balancePaise > 0 && <tr><td className="rct-sum-key rct-sum-bold">Balance Due</td><td className="rct-sum-val rct-sum-bold">{rs(bill.balancePaise)}</td></tr>}
           <tr>
-            <td className="rct-sum-key">Status</td>
+            <td className="rct-sum-key rct-sum-bold">Status</td>
             <td className="rct-sum-val rct-sum-bold">
               {bill.paymentStatus === 'PAID' ? 'PAID' : bill.paymentStatus === 'PARTIAL' ? 'PARTIAL' : 'UNPAID'}
             </td>

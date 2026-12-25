@@ -220,11 +220,10 @@
 
 /* ── Items table ──────────────────────────────────────────────────────────── */
 /*
- * Column widths (70mm usable after 1mm side padding each):
- *   Item  42% (~29mm) — wraps, never truncates
+ * 3-column layout on 72mm usable width:
+ *   Item  62% (~45mm) — wraps, never truncates
  *   Qty   10% (~7mm)  — right-aligned
- *   Rate  22% (~15mm) — right-aligned, fits Rs.9999.00
- *   Amt   26% (~18mm) — right-aligned, fits Rs.99999.00
+ *   Amt   28% (~20mm) — right-aligned, fits Rs.99999.00
  */
 #thermal-print-root .rct-items {
   width: 100%;
@@ -248,14 +247,13 @@
   break-inside: avoid;
 }
 #thermal-print-root .rct-col-item {
-  width: 42%;
+  width: 62%;
   text-align: left;
   overflow-wrap: break-word;
   word-break: break-word;
 }
 #thermal-print-root .rct-col-qty  { width: 10%; text-align: right; white-space: nowrap; }
-#thermal-print-root .rct-col-rate { width: 22%; text-align: right; white-space: nowrap; }
-#thermal-print-root .rct-col-amt  { width: 26%; text-align: right; white-space: nowrap; }
+#thermal-print-root .rct-col-amt  { width: 28%; text-align: right; white-space: nowrap; }
 
 /* ── Summary table ────────────────────────────────────────────────────────── */
 #thermal-print-root .rct-summary {
@@ -278,15 +276,19 @@
   justify-content: space-between;
   align-items: baseline;
   width: 100%;
-  margin: 1.2mm 0;
+  margin: 1.5mm 0;
   font-variant-numeric: tabular-nums;
+  border-top: 2px solid #000;
+  border-bottom: 2px solid #000;
+  padding: 1mm 0;
 }
 #thermal-print-root .rct-total-label {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: bold;
+  letter-spacing: 0.5px;
 }
 #thermal-print-root .rct-total-amt {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: bold;
   white-space: nowrap;
 }

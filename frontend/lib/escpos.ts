@@ -97,16 +97,14 @@ function twoCol(left: string, right: string): string {
 }
 
 /*
- * Four-column item row: name | qty | rate | amount
- * Widths: name=22, qty=4, rate=10, amount=12  (total=48)
+ * Three-column item row for bill: name | qty | amount
+ * Widths: name=32, qty=4, amount=12  (total=48)
  */
-const W_NAME = 22;
+const W_NAME = 32;
 const W_QTY  = 4;
-const W_RATE = 10;
 const W_AMT  = 12;
 
-function itemRow(name: string, qty: number, rate: string, amt: string): string[] {
-  // Wrap name into W_NAME-char lines
+function billItemRow(name: string, qty: number, amt: string): string[] {
   const words = name.split(' ');
   const nameLines: string[] = [];
   let cur = '';
@@ -125,14 +123,8 @@ function itemRow(name: string, qty: number, rate: string, amt: string): string[]
   const rows: string[] = [];
   nameLines.forEach((line, i) => {
     if (i === 0) {
-      // First line: name + qty + rate + amount
-      const namePad = line.padEnd(W_NAME);
-      const qtyPad  = String(qty).padStart(W_QTY);
-      const ratePad = rate.padStart(W_RATE);
-      const amtPad  = amt.padStart(W_AMT);
-      rows.push(namePad + qtyPad + ratePad + amtPad);
+      rows.push(line.padEnd(W_NAME) + String(qty).padStart(W_QTY) + amt.padStart(W_AMT));
     } else {
-      // Continuation lines: name only
       rows.push(line);
     }
   });
@@ -294,6 +286,7 @@ export function buildBillEscPos(bill: EscPosBillData, isDuplicate = false): stri
   // ── Meta ──────────────────────────────────────────────────────────────────
   buf.alignLeft();
   buf.line(`Bill No     : ${bill.invoiceNumber}`);
+  buf.line(`Order No    : ${bill.orderNumber}`);
   buf.line(`Date        : ${istDate(bill.createdAt)}`);
   buf.line(`Time        : ${istTime(bill.createdAt)}`);
   buf.line(`${(bill.tableNumber != null ? 'Table No' : 'Order Type').padEnd(12)}: ${orderTypeLabel(bill.orderType, bill.tableNumber)}`);
@@ -307,8 +300,7 @@ export function buildBillEscPos(bill: EscPosBillData, isDuplicate = false): stri
   buf.line(
     'ITEM'.padEnd(W_NAME) +
     'QTY'.padStart(W_QTY) +
-    'RATE'.padStart(W_RATE) +
-    'AMT'.padStart(W_AMT)
+    'AMOUNT'.padStart(W_AMT)
   );
   buf.boldOff();
   buf.line(dashedLine());
@@ -318,7 +310,7 @@ export function buildBillEscPos(bill: EscPosBillData, isDuplicate = false): stri
     const label = item.variant && item.variant !== 'FULL'
       ? `${item.name} (${item.variant})`
       : item.name;
-    const rows = itemRow(label, item.quantity, rs(item.unitPricePaise), rs(item.totalPaise));
+    const rows = billItemRow(label, item.quantity, rs(item.totalPaise));
     rows.forEach(r => buf.line(r));
   }
 
@@ -339,13 +331,11 @@ export function buildBillEscPos(bill: EscPosBillData, isDuplicate = false): stri
   if (bill.roundOffPaise !== 0)
     buf.line(twoCol('Round Off', rs(bill.roundOffPaise)));
 
-  buf.line(dashedLine());
-
   // ── Grand total ───────────────────────────────────────────────────────────
+  buf.line(dashedLine());
   buf.boldOn().doubleOn();
-  buf.line(twoCol('TOTAL', rs(bill.grandTotalPaise)));
+  buf.line(twoCol('GRAND TOTAL', rs(bill.grandTotalPaise)));
   buf.doubleOff().boldOff();
-
   buf.line(dashedLine());
 
   // ── Payment ───────────────────────────────────────────────────────────────
