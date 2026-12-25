@@ -42,20 +42,19 @@ interface Props {
   isDuplicate?: boolean;
 }
 
-// Use ₹ symbol — change to 'Rs.' if your printer driver cannot render it
+// ── Currency ──────────────────────────────────────────────────────────────────
+// Change to 'Rs.' if your printer driver cannot render the ₹ glyph.
 const CURRENCY = '₹';
+const rs = (paise: number) => `${CURRENCY}${(paise / 100).toFixed(2)}`;
 
-const rs = (paise: number) =>
-  `${CURRENCY}${(paise / 100).toFixed(2)}`;
-
+// ── Date / time helpers ───────────────────────────────────────────────────────
 function istDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-IN', {
     timeZone: 'Asia/Kolkata',
     day: '2-digit', month: '2-digit', year: 'numeric',
   });
 }
-
-function istTimeOnly(iso: string): string {
+function istTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('en-IN', {
     timeZone: 'Asia/Kolkata',
     hour: '2-digit', minute: '2-digit', hour12: true,
@@ -63,7 +62,6 @@ function istTimeOnly(iso: string): string {
 }
 
 function orderTypeLabel(bill: BillData): string {
-  if (bill.tableNumber != null) return `Table T${String(bill.tableNumber).padStart(2, '0')}`;
   switch (bill.orderType) {
     case 'DINE_IN':  return 'Dine-in';
     case 'PARCEL':   return 'Parcel / Takeaway';
@@ -73,42 +71,43 @@ function orderTypeLabel(bill: BillData): string {
   }
 }
 
-function paymentMethodLabel(method: string): string {
+function paymentLabel(method: string): string {
   switch (method.toUpperCase()) {
-    case 'CASH':   return 'Cash';
-    case 'UPI':    return 'UPI';
-    case 'CARD':   return 'Card';
-    case 'ONLINE': return 'Online';
-    default:       return method;
+    case 'CASH':  return 'Cash';
+    case 'UPI':   return 'UPI';
+    case 'CARD':  return 'Card';
+    case 'MIXED': return 'Mixed';
+    default:      return method;
   }
 }
 
 export default function PrintableBill({ bill, isDuplicate = false }: Props) {
   const halfGst = bill.gstRatePercent / 2;
-  const showPaymentMethod = bill.paymentMethod && bill.paymentMethod.toUpperCase() !== 'PENDING';
+  const showPayment = bill.paymentMethod && bill.paymentMethod.toUpperCase() !== 'PENDING';
 
   return (
     <div className="bill-receipt">
 
-      {/* ── Restaurant header ─────────────────────────────────────────── */}
-      <p className="rct-name">ARIHANTA HOTEL</p>
-      <p className="rct-tagline">PURE VEG FAMILY RESTAURANT</p>
-      <p className="rct-addr">Rly. Station Road, Opp. BPCL Pump,</p>
+      {/* ── Restaurant header ──────────────────────────────────────────── */}
+      <p className="rct-name">ARIHANT RESTO</p>
+      <p className="rct-tagline">Pure Veg Family Restaurant</p>
+      <p className="rct-addr">Railway Station Road,</p>
+      <p className="rct-addr">Opposite BPCL Pump,</p>
       <p className="rct-addr">Raibag, Karnataka – 591317</p>
-      <p className="rct-addr">Ph: 9986593284</p>
+      <p className="rct-addr">Phone: 9986593284</p>
       {bill.gstinSnapshot && (
         <p className="rct-addr">GSTIN: {bill.gstinSnapshot}</p>
       )}
 
       <div className="rct-dash" />
 
-      {/* ── Bill heading ──────────────────────────────────────────────── */}
-      {isDuplicate && <p className="rct-dup">*** DUPLICATE COPY ***</p>}
+      {/* ── Bill heading ───────────────────────────────────────────────── */}
       <p className="rct-title">CUSTOMER BILL</p>
+      {isDuplicate && <p className="rct-dup">— DUPLICATE COPY —</p>}
 
       <div className="rct-dash" />
 
-      {/* ── Bill meta ─────────────────────────────────────────────────── */}
+      {/* ── Bill meta ──────────────────────────────────────────────────── */}
       <table className="rct-meta">
         <tbody>
           <tr>
@@ -124,15 +123,23 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
           <tr>
             <td className="rct-meta-key">Time</td>
             <td className="rct-meta-sep">:</td>
-            <td className="rct-meta-val">{istTimeOnly(bill.createdAt)}</td>
+            <td className="rct-meta-val">{istTime(bill.createdAt)}</td>
           </tr>
-          <tr>
-            <td className="rct-meta-key">
-              {bill.tableNumber != null ? 'Table No' : 'Order Type'}
-            </td>
-            <td className="rct-meta-sep">:</td>
-            <td className="rct-meta-val">{orderTypeLabel(bill)}</td>
-          </tr>
+          {bill.tableNumber != null ? (
+            <tr>
+              <td className="rct-meta-key">Table No</td>
+              <td className="rct-meta-sep">:</td>
+              <td className="rct-meta-val">
+                T{String(bill.tableNumber).padStart(2, '0')}
+              </td>
+            </tr>
+          ) : (
+            <tr>
+              <td className="rct-meta-key">Order Type</td>
+              <td className="rct-meta-sep">:</td>
+              <td className="rct-meta-val">{orderTypeLabel(bill)}</td>
+            </tr>
+          )}
           {bill.customerName && (
             <tr>
               <td className="rct-meta-key">Customer</td>
@@ -152,23 +159,24 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
 
       <div className="rct-dash" />
 
-      {/* ── Items table ───────────────────────────────────────────────── */}
+      {/* ── Items table ────────────────────────────────────────────────── */}
       <table className="rct-items">
         <thead>
           <tr>
-            <th className="rct-col-item">ITEM</th>
-            <th className="rct-col-qty">QTY</th>
-            <th className="rct-col-rate">RATE</th>
-            <th className="rct-col-amt">AMT</th>
+            <th className="rct-col-item">Item</th>
+            <th className="rct-col-qty">Qty</th>
+            <th className="rct-col-rate">Rate</th>
+            <th className="rct-col-amt">Amt</th>
           </tr>
         </thead>
         <tbody>
           {bill.items.map((item, idx) => {
-            const label = item.variant && item.variant !== 'FULL'
-              ? `${item.name} (${item.variant})`
-              : item.name;
+            const label =
+              item.variant && item.variant !== 'FULL'
+                ? `${item.name} (${item.variant})`
+                : item.name;
             return (
-              <tr key={idx}>
+              <tr key={idx} className="rct-item-row">
                 <td className="rct-col-item">{label}</td>
                 <td className="rct-col-qty">{item.quantity}</td>
                 <td className="rct-col-rate">{rs(item.unitPricePaise)}</td>
@@ -181,7 +189,7 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
 
       <div className="rct-dash" />
 
-      {/* ── Summary ───────────────────────────────────────────────────── */}
+      {/* ── Summary ────────────────────────────────────────────────────── */}
       <table className="rct-summary">
         <tbody>
           <tr>
@@ -196,7 +204,7 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
           )}
           {bill.parcelChargePaise > 0 && (
             <tr>
-              <td className="rct-sum-key">Parcel Charge</td>
+              <td className="rct-sum-key">Delivery Charge</td>
               <td className="rct-sum-val">{rs(bill.parcelChargePaise)}</td>
             </tr>
           )}
@@ -229,7 +237,7 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
 
       <div className="rct-dash" />
 
-      {/* ── Grand total ───────────────────────────────────────────────── */}
+      {/* ── Grand total ────────────────────────────────────────────────── */}
       <div className="rct-total-row">
         <span className="rct-total-label">GRAND TOTAL</span>
         <span className="rct-total-amt">{rs(bill.grandTotalPaise)}</span>
@@ -237,25 +245,18 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
 
       <div className="rct-dash" />
 
-      {/* ── Payment info ──────────────────────────────────────────────── */}
+      {/* ── Payment ────────────────────────────────────────────────────── */}
       <table className="rct-summary">
         <tbody>
-          {showPaymentMethod && (
+          {showPayment && (
             <tr>
               <td className="rct-sum-key">Payment Mode</td>
-              <td className="rct-sum-val">{paymentMethodLabel(bill.paymentMethod)}</td>
+              <td className="rct-sum-val">{paymentLabel(bill.paymentMethod)}</td>
             </tr>
           )}
-          <tr>
-            <td className="rct-sum-key">Status</td>
-            <td className="rct-sum-val rct-sum-status">
-              {bill.paymentStatus === 'PAID' ? 'PAID' :
-               bill.paymentStatus === 'PARTIAL' ? 'PARTIAL' : 'PENDING'}
-            </td>
-          </tr>
           {bill.paidPaise > 0 && (
             <tr>
-              <td className="rct-sum-key">Paid</td>
+              <td className="rct-sum-key">Paid Amount</td>
               <td className="rct-sum-val">{rs(bill.paidPaise)}</td>
             </tr>
           )}
@@ -265,15 +266,25 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
               <td className="rct-sum-val rct-sum-due">{rs(bill.balancePaise)}</td>
             </tr>
           )}
+          <tr>
+            <td className="rct-sum-key">Status</td>
+            <td className="rct-sum-val rct-sum-status">
+              {bill.paymentStatus === 'PAID'
+                ? 'PAID ✓'
+                : bill.paymentStatus === 'PARTIAL'
+                ? 'PARTIAL'
+                : 'UNPAID'}
+            </td>
+          </tr>
         </tbody>
       </table>
 
       <div className="rct-dash" />
 
-      {/* ── Footer ────────────────────────────────────────────────────── */}
-      <p className="rct-footer rct-footer-main">THANK YOU FOR VISITING!</p>
-      <p className="rct-footer">Visit Again!</p>
-      <p className="rct-footer">Ph: 9986593284</p>
+      {/* ── Footer ─────────────────────────────────────────────────────── */}
+      <p className="rct-footer rct-footer-main">Thank You!</p>
+      <p className="rct-footer">Visit Again.</p>
+      <p className="rct-footer rct-footer-phone">Ph: 9986593284</p>
     </div>
   );
 }
