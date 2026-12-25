@@ -22,6 +22,12 @@ const CMD_BOLD_OFF    = Buffer.from([ESC, 0x45, 0x00]);
 const CMD_FEED        = Buffer.from([ESC, 0x64, 0x04]);   // feed 4 lines
 const CMD_CUT         = Buffer.from([GS,  0x56, 0x42, 0x03]); // partial cut
 
+// Generic/Text Only driver — does not understand ESC/POS.
+// Match case-insensitively; also catches "Generic / Text Only" with spaces.
+function isGenericText(printer: string): boolean {
+  return /generic.*text/i.test(printer);
+}
+
 function txt(s: string): Buffer {
   return Buffer.from(s + '\n', 'latin1');
 }
@@ -126,14 +132,21 @@ export async function getInstalledPrinters(): Promise<string[]> {
  */
 export async function printText(text: string, printerName: string, copies = 1): Promise<void> {
   const printer = (printerName || config.printerName).trim();
-  const escposData = buildEscpos(text);
+  const useGeneric = isGenericText(printer);
+
+  // Generic/Text Only: send plain ASCII + form-feed via TEXT datatype.
+  // ESC/POS bytes are meaningless to this GDI driver and corrupt the output.
+  const data = useGeneric
+    ? Buffer.from(text + '\n\f', 'ascii')   // \f = form feed = eject/cut
+    : buildEscpos(text);
+
+  const datatype = useGeneric ? 'TEXT' : 'RAW';
   const tmpBin = path.join(os.tmpdir(), `arihant-${Date.now()}.bin`);
 
   try {
-    fs.writeFileSync(tmpBin, escposData);
-
+    fs.writeFileSync(tmpBin, data);
     for (let i = 0; i < copies; i++) {
-      await sendRaw(tmpBin, printer);
+      await sendRaw(tmpBin, printer, datatype);
     }
   } finally {
     try { fs.unlinkSync(tmpBin); } catch { /* ignore */ }
@@ -149,9 +162,9 @@ export async function printText(text: string, printerName: string, copies = 1): 
  * If the PS1 script exits non-zero it means OpenPrinter/StartDocPrinter/WritePrinter
  * failed before any bytes were accepted, so the throw is safe.
  */
-async function sendRaw(binFile: string, printer: string): Promise<void> {
-  const printerArg = printer ? `-PrinterName "${printer.replace(/"/g, '`"')}"` : '';
-  const psCmd = `powershell -NoProfile -ExecutionPolicy Bypass -File "${PS_SCRIPT}" -FilePath "${binFile}" ${printerArg}`;
-  // Throws if the script exits non-zero (OpenPrinter/WritePrinter failed)
+async function sendRaw(binFile: string, printer: string, datatype = 'RAW'): Promise<void> {
+  const printerArg  = printer  ? `-PrinterName "${printer.replace(/"/g, '`"')}"` : '';
+  const datatypeArg = `-Datatype "${datatype}"`;
+  const psCmd = `powershell -NoProfile -ExecutionPolicy Bypass -File "${PS_SCRIPT}" -FilePath "${binFile}" ${printerArg} ${datatypeArg}`;
   await execAsync(psCmd, { timeout: 20000 });
 }

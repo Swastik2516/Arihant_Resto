@@ -155,11 +155,11 @@ export function formatBillReceipt(
   if (bill.tableNumber) lines.push(cols('Table No:', `T${String(bill.tableNumber).padStart(2, '0')}`));
   lines.push(line('-'));
 
-  // Items: NAME(left) QTY(4) AMT(right-aligned, 10 chars)
-  // Columns: name=WIDTH-4-10=34, qty=4, amt=10
-  const AMT_W  = 10;
+  // Items: NAME(left) QTY(4) AMT(right-aligned, 12 chars)
+  // Columns: name=WIDTH-4-12=32, qty=4, amt=12
+  const AMT_W  = 12;
   const QTY_W  = 4;
-  const NAME_W = WIDTH - QTY_W - AMT_W;  // 34
+  const NAME_W = WIDTH - QTY_W - AMT_W;  // 32
   const hdr = 'ITEM'.padEnd(NAME_W) + 'QTY'.padStart(QTY_W) + 'AMOUNT'.padStart(AMT_W);
   lines.push(hdr);
   lines.push(line('-'));

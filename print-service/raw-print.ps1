@@ -6,7 +6,8 @@
 #   1  = failure before any data was submitted (safe to retry / report FAILED)
 param(
   [Parameter(Mandatory=$true)]  [string]$FilePath,
-  [Parameter(Mandatory=$false)] [string]$PrinterName = ""
+  [Parameter(Mandatory=$false)] [string]$PrinterName = "",
+  [Parameter(Mandatory=$false)] [string]$Datatype = "RAW"
 )
 
 Set-StrictMode -Version Latest
@@ -88,7 +89,7 @@ try {
   $di.cbSize    = [Runtime.InteropServices.Marshal]::SizeOf($di)
   $di.pDocName  = "ArihantResto"
   $di.pOutputFile = $null
-  $di.pDatatype = "RAW"
+  $di.pDatatype = $Datatype
   $di.fwType    = 0
 
   $docId = [WinspoolHelper]::StartDocPrinter($hPrinter, 1, [ref]$di)
