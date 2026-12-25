@@ -133,6 +133,27 @@
   print-color-adjust: exact;
 }
 
+/* ── Monospace pre block for fixed-width item/summary tables ─────────────── */
+/*
+ * Uses Courier New (monospace) so every character is the same width.
+ * This makes padEnd/padStart column alignment work correctly in the browser
+ * print path, matching the plain-text output of receiptFormatter.ts.
+ * white-space:pre preserves all spaces. overflow:hidden prevents horizontal
+ * scroll from appearing in the off-screen measurement container.
+ */
+#thermal-print-root .rct-pre {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 10px;
+  line-height: 1.4;
+  margin: 0;
+  padding: 0;
+  white-space: pre;
+  overflow: hidden;
+  color: #000;
+  background: transparent;
+  width: 100%;
+}
+
 /* ── Dashed separator ─────────────────────────────────────────────────────── */
 #thermal-print-root .rct-dash {
   border: none;

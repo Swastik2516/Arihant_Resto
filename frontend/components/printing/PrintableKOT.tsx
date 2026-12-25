@@ -22,6 +22,8 @@ interface Props {
   isAdditional?: boolean;
 }
 
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
 function istDate(iso?: string): string {
   const d = iso ? new Date(iso) : new Date();
   return d.toLocaleDateString('en-IN', {
@@ -45,20 +47,71 @@ function tableLabel(kot: KotData): string {
   return 'Parcel';
 }
 
-export default function PrintableKOT({ kot, isAdditional = false }: Props) {
-  const totalQty = kot.items.reduce((s, i) => s + i.quantity, 0);
+// ── Fixed-width KOT columns (matches receiptFormatter.ts exactly) ─────────────
+// Total width = 48: NAME=42, QTY=6
+const KOT_NAME = 42;
+const KOT_QTY  =  6;
+const KOT_TOTAL = KOT_NAME + KOT_QTY; // 48
 
+function wrapKot(text: string, maxLen: number): string[] {
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const word = w.length > maxLen ? w.slice(0, maxLen) : w;
+    if (!cur) { cur = word; }
+    else if (cur.length + 1 + word.length <= maxLen) { cur += ' ' + word; }
+    else { lines.push(cur); cur = word; }
+  }
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [''];
+}
+
+function kotLines(kot: KotData): string {
+  const SEP = '-'.repeat(KOT_TOTAL);
+  const out: string[] = [];
+
+  // Column header
+  out.push('ITEM'.padEnd(KOT_NAME) + 'QTY'.padStart(KOT_QTY));
+  out.push(SEP);
+
+  // Item rows
+  for (const item of kot.items) {
+    const label = item.variant && item.variant !== 'FULL'
+      ? `${item.name} (${item.variant})` : item.name;
+    const nameLines = wrapKot(label, KOT_NAME);
+    out.push(nameLines[0].padEnd(KOT_NAME) + String(item.quantity).padStart(KOT_QTY));
+    for (let i = 1; i < nameLines.length; i++) {
+      out.push(('  ' + nameLines[i]).padEnd(KOT_NAME) + ' '.repeat(KOT_QTY));
+    }
+    if (item.instructions) out.push('  ** ' + item.instructions);
+  }
+
+  out.push(SEP);
+
+  // Total qty
+  const totalQty = kot.items.reduce((s, i) => s + i.quantity, 0);
+  const tLabel = 'Total Qty';
+  const tVal   = String(totalQty);
+  out.push(tLabel + ' '.repeat(KOT_TOTAL - tLabel.length - tVal.length) + tVal);
+
+  return out.join('\n');
+}
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
+export default function PrintableKOT({ kot, isAdditional = false }: Props) {
   return (
     <div className="kot-receipt">
 
-      {/* ── Header ─────────────────────────────────────────────────────── */}
+      {/* Header */}
       <p className="rct-name">ARIHANTA HOTEL</p>
       <p className="rct-tagline">PURE VEG FAMILY RESTAURANT</p>
       <p className="rct-kot-sub">KITCHEN ORDER TICKET</p>
 
       <div className="rct-dash" />
 
-      {/* ── Meta ───────────────────────────────────────────────────────── */}
+      {/* Meta */}
       <table className="rct-meta">
         <tbody>
           <tr>
@@ -98,51 +151,19 @@ export default function PrintableKOT({ kot, isAdditional = false }: Props) {
 
       <div className="rct-dash" />
 
-      {/* ── Order type banner ──────────────────────────────────────────── */}
+      {/* Order type banner */}
       <p className="rct-kot-banner">
         {isAdditional ? '★ ADDITIONAL ORDER ★' : '★ NEW ORDER ★'}
       </p>
 
       <div className="rct-dash" />
 
-      {/* ── Column header ──────────────────────────────────────────────── */}
-      <div className="kot-col-header">
-        <span className="kot-col-item-hdr">ITEM</span>
-        <span className="kot-col-qty-hdr">QTY</span>
-      </div>
+      {/* Items — monospace fixed-width pre block */}
+      <pre className="rct-pre">{kotLines(kot)}</pre>
 
       <div className="rct-dash" />
 
-      {/* ── Items ──────────────────────────────────────────────────────── */}
-      {kot.items.map((item, idx) => {
-        const label =
-          item.variant && item.variant !== 'FULL'
-            ? `${item.name} (${item.variant})`
-            : item.name;
-        return (
-          <div key={idx} className="kot-item">
-            <div className="kot-item-row">
-              <span className="kot-item-name">{label}</span>
-              <span className="kot-item-qty">{item.quantity}</span>
-            </div>
-            {item.instructions && (
-              <p className="kot-item-note">↳ {item.instructions}</p>
-            )}
-          </div>
-        );
-      })}
-
-      <div className="rct-dash" />
-
-      {/* ── Total qty ──────────────────────────────────────────────────── */}
-      <div className="kot-total-row">
-        <span className="kot-total-label">Total Qty</span>
-        <span className="kot-total-qty">{totalQty}</span>
-      </div>
-
-      <div className="rct-dash" />
-
-      {/* ── Footer ─────────────────────────────────────────────────────── */}
+      {/* Footer */}
       <p className="rct-kot-footer">*** KITCHEN COPY ***</p>
     </div>
   );
