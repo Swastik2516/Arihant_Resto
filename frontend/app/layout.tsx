@@ -5,20 +5,20 @@ import './globals.css';
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist' });
 
 const SITE_URL = 'https://arihant-resto.vercel.app';
-const SITE_NAME = 'Arithant Hotel';
+const SITE_NAME = 'Hotel Arihant';
 const LOGO_URL = `${SITE_URL}/arihant-logo.png`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: SITE_NAME,
   title: {
-    default: 'Arithant Hotel Raibag | Pure Veg Family Restaurant & Online Food Ordering',
-    template: '%s | Arithant Hotel Raibag',
+    default: 'Hotel Arihant Raibag | Pure Veg Family Restaurant & Online Food Ordering',
+    template: '%s | Hotel Arihant Raibag',
   },
   description:
-    'Arithant Hotel is a pure vegetarian family restaurant in Raibag, Belagavi, Karnataka. Explore our food menu, order online and get directions.',
+    'Hotel Arihant is a pure vegetarian family restaurant in Raibag, Belagavi, Karnataka. Explore our food menu, order online and get directions.',
   keywords: [
-    'Arithant Hotel Raibag',
+    'Hotel Arihant Raibag',
     'Arihant Resto Raibag',
     'Pure Veg Hotel in Raibag',
     'Vegetarian Restaurant Raibag',
@@ -38,21 +38,21 @@ export const metadata: Metadata = {
     locale: 'en_IN',
     url: SITE_URL,
     siteName: SITE_NAME,
-    title: 'Arithant Hotel Raibag | Pure Veg Family Restaurant & Online Food Ordering',
+    title: 'Hotel Arihant Raibag | Pure Veg Family Restaurant & Online Food Ordering',
     description:
-      'Arithant Hotel is a pure vegetarian family restaurant in Raibag, Belagavi, Karnataka. Explore our food menu, order online and get directions.',
+      'Hotel Arihant is a pure vegetarian family restaurant in Raibag, Belagavi, Karnataka. Explore our food menu, order online and get directions.',
     images: [
       {
         url: LOGO_URL,
         width: 512,
         height: 512,
-        alt: 'Arithant Hotel — Pure Veg Family Restaurant, Raibag',
+        alt: 'Hotel Arihant — Pure Veg Family Restaurant, Raibag',
       },
     ],
   },
   twitter: {
     card: 'summary',
-    title: 'Arithant Hotel Raibag | Pure Veg Family Restaurant',
+    title: 'Hotel Arihant Raibag | Pure Veg Family Restaurant',
     description:
       'Pure vegetarian family restaurant in Raibag, Karnataka. Order food online.',
     images: [LOGO_URL],
@@ -93,7 +93,7 @@ const restaurantJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Restaurant',
   name: SITE_NAME,
-  alternateName: 'Arihant Resto',
+  alternateName: 'Hotel Arihant Raibag',
   description: 'Pure vegetarian family restaurant in Raibag, Belagavi, Karnataka.',
   url: SITE_URL,
   logo: LOGO_URL,

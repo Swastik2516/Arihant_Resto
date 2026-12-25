@@ -58,12 +58,12 @@ export default function Sidebar() {
         className="flex min-h-[82px] shrink-0 items-center gap-3 border-b border-white/10 px-4 py-4"
       >
         <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-white">
-          <Image src="/arihant-logo.png" alt="Arihant Resto lotus logo" fill sizes="40px" className="object-cover" priority />
+          <Image src="/arihant-logo.png" alt="Hotel Arihant logo" fill sizes="40px" className="object-cover" priority />
         </div>
         {!collapsed && (
           <div className="overflow-hidden">
             <p className="text-sm font-bold uppercase leading-tight tracking-[0.14em] text-brand-gold-light">
-              Arihant Resto
+              Hotel Arihant
             </p>
             <p className="mt-1 truncate text-[11px] leading-tight text-white/55">Restaurant POS</p>
           </div>

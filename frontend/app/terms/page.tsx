@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'Terms & Conditions',
-  description: 'Terms and Conditions for using Arihant Resto online ordering service.',
+  description: 'Terms and Conditions for using Hotel Arihant online ordering service.',
   robots: { index: true, follow: true },
 };
 
@@ -23,7 +23,7 @@ export default function TermsPage() {
           <section>
             <h2 className="text-lg font-semibold text-[#101418] mb-2">1. Acceptance of Terms</h2>
             <p>
-              By registering or placing an order on the Arihant Resto website, you agree to these
+              By registering or placing an order on the Hotel Arihant website, you agree to these
               Terms and Conditions. If you do not agree, please do not use our online ordering
               service.
             </p>
@@ -44,7 +44,7 @@ export default function TermsPage() {
             <h2 className="text-lg font-semibold text-[#101418] mb-2">3. Delivery</h2>
             <p>
               Delivery is available within the service area of Raibag. Delivery times are
-              estimates and may vary based on distance, traffic and order volume. Arihant Resto
+              estimates and may vary based on distance, traffic and order volume. Hotel Arihant
               is not liable for delays caused by factors outside our control.
             </p>
           </section>
@@ -79,7 +79,7 @@ export default function TermsPage() {
           <section>
             <h2 className="text-lg font-semibold text-[#101418] mb-2">7. Limitation of Liability</h2>
             <p>
-              Arihant Resto&apos;s liability is limited to the value of the order placed. We are
+              Hotel Arihant&apos;s liability is limited to the value of the order placed. We are
               not liable for indirect, incidental or consequential damages arising from the use
               of our service.
             </p>

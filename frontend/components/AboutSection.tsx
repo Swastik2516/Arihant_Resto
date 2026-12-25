@@ -59,14 +59,14 @@ export default function AboutSection() {
             </div>
 
             <p className="mt-5 text-white/60 leading-relaxed">
-              Arihant Resto is a pure vegetarian family restaurant located on Railway Station Road,
+              Hotel Arihant is a pure vegetarian family restaurant located on Railway Station Road,
               Raibag, Belagavi. We are dedicated to serving delicious, freshly prepared vegetarian
               food in a clean, comfortable and family-friendly environment.
             </p>
             <p className="mt-3 text-white/60 leading-relaxed">
               From classic Indian curries to snacks and sweets, every item on our menu is crafted
               with care using fresh ingredients and authentic recipes. We believe great food brings
-              families together — and that is exactly what we offer at Arihant Resto.
+              families together — and that is exactly what we offer at Hotel Arihant.
             </p>
 
             {/* Trust badges */}

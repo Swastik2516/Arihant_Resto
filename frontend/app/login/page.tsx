@@ -36,9 +36,9 @@ export default function LoginPage() {
       <section className="w-full max-w-[425px] rounded-[20px] bg-brand-cream px-6 py-7 shadow-[0_24px_70px_rgba(0,0,0,0.35)] sm:px-8 sm:py-8">
         <div className="flex flex-col items-center text-center">
           <div className="relative h-[76px] w-[76px] overflow-hidden rounded-full bg-[#EAE6DC]">
-            <Image src="/arihant-logo.png" alt="Arihant Resto golden lotus" fill sizes="76px" className="object-cover" priority />
+            <Image src="/arihant-logo.png" alt="Hotel Arihant logo" fill sizes="76px" className="object-cover" priority />
           </div>
-          <h1 className="mt-4 text-[28px] font-medium tracking-wide text-brand-gold sm:text-[30px]">ARIHANT RESTO</h1>
+          <h1 className="mt-4 text-[28px] font-medium tracking-wide text-brand-gold sm:text-[30px]">HOTEL ARIHANT</h1>
           <p className="mt-1 text-[15px] text-brand-muted">Restaurant Management System</p>
         </div>
 

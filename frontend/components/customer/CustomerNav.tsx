@@ -31,9 +31,9 @@ export default function CustomerNav({ customerName }: { customerName: string }) 
       <header className="hidden sm:flex items-center justify-between bg-[#101418] px-6 py-3 sticky top-0 z-30">
         <Link href="/customer/dashboard/menu" className="flex items-center gap-3">
           <div className="relative h-9 w-9 overflow-hidden rounded-full bg-[#EAE6DC]">
-            <Image src="/arihant-logo.png" alt="Arihant Resto" fill sizes="36px" className="object-cover" />
+            <Image src="/arihant-logo.png" alt="Hotel Arihant" fill sizes="36px" className="object-cover" />
           </div>
-          <span className="text-sm font-bold text-[#C49A45] tracking-wide">ARIHANT RESTO</span>
+          <span className="text-sm font-bold text-[#C49A45] tracking-wide">HOTEL ARIHANT</span>
         </Link>
 
         <nav className="flex items-center gap-1">
@@ -58,9 +58,9 @@ export default function CustomerNav({ customerName }: { customerName: string }) 
       <header className="flex sm:hidden items-center justify-between bg-[#101418] px-4 py-3 sticky top-0 z-30">
         <Link href="/customer/dashboard/menu" className="flex items-center gap-2">
           <div className="relative h-8 w-8 overflow-hidden rounded-full bg-[#EAE6DC]">
-            <Image src="/arihant-logo.png" alt="Arihant Resto" fill sizes="32px" className="object-cover" />
+            <Image src="/arihant-logo.png" alt="Hotel Arihant" fill sizes="32px" className="object-cover" />
           </div>
-          <span className="text-sm font-bold text-[#C49A45]">ARIHANT RESTO</span>
+          <span className="text-sm font-bold text-[#C49A45]">HOTEL ARIHANT</span>
         </Link>
         <div className="flex items-center gap-2">
           <Link href="/customer/dashboard/orders" className="p-2 text-white/60 hover:text-white">

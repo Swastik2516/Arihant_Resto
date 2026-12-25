@@ -271,7 +271,7 @@ export function buildBillEscPos(bill: EscPosBillData, isDuplicate = false): stri
   // ── Header ────────────────────────────────────────────────────────────────
   buf.alignCenter()
      .boldOn().doubleOn()
-     .line('ARIHANTA HOTEL')
+     .line('HOTEL ARIHANT')
      .doubleOff().boldOff()
      .boldOn().line('PURE VEG FAMILY RESTAURANT').boldOff()
      .line('Rly. Station Road, Opp. BPCL Pump,')

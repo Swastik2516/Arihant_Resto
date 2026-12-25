@@ -33,12 +33,12 @@ export default function HomeNav() {
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8" aria-label="Main navigation">
 
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2.5 shrink-0" aria-label="Arihant Resto – Home">
+        <Link href="/" className="flex items-center gap-2.5 shrink-0" aria-label="Hotel Arihant – Home">
           <div className="relative h-9 w-9 overflow-hidden rounded-full ring-2 ring-[#C49A45]/70 shrink-0">
-            <Image src="/arihant-logo.png" alt="Arihant Resto logo" fill sizes="36px" className="object-cover" priority />
+            <Image src="/arihant-logo.png" alt="Hotel Arihant logo" fill sizes="36px" className="object-cover" priority />
           </div>
           <div className="hidden sm:block leading-none">
-            <p className="text-[13px] font-bold tracking-[0.18em] text-[#C49A45] uppercase">Arihant Resto</p>
+            <p className="text-[13px] font-bold tracking-[0.18em] text-[#C49A45] uppercase">Hotel Arihant</p>
             <p className="text-[10px] text-white/45 mt-0.5">Pure Veg Family Restaurant</p>
           </div>
         </Link>

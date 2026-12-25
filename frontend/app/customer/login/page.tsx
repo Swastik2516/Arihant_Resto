@@ -36,9 +36,9 @@ export default function CustomerLoginPage() {
       <section className="w-full max-w-[420px] rounded-2xl bg-[#FAF7F0] px-6 py-8 shadow-2xl">
         <div className="flex flex-col items-center text-center mb-6">
           <div className="relative h-16 w-16 overflow-hidden rounded-full bg-[#EAE6DC]">
-            <Image src="/arihant-logo.png" alt="Arihant Resto" fill sizes="64px" className="object-cover" priority />
+            <Image src="/arihant-logo.png" alt="Hotel Arihant" fill sizes="64px" className="object-cover" priority />
           </div>
-          <h1 className="mt-3 text-2xl font-bold text-[#C49A45]">ARIHANT RESTO</h1>
+          <h1 className="mt-3 text-2xl font-bold text-[#C49A45]">HOTEL ARIHANT</h1>
           <p className="text-sm text-slate-500 mt-1">Customer Login</p>
         </div>
 

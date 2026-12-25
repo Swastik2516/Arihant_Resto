@@ -4,7 +4,7 @@ const MAPS_EMBED =
   'https://maps.google.com/maps?q=Arihant+Resto,+Railway+Station+Road,+Raibag,+Belagavi,+Karnataka+591317&output=embed&z=16';
 const PHONE = '+919986593284';
 const PHONE_DISPLAY = '+91 99865 93284';
-const WA_URL = `https://wa.me/919986593284?text=Hi%20Arihant%20Resto%2C%20I%20would%20like%20to%20place%20an%20order.`;
+const WA_URL = `https://wa.me/919986593284?text=Hi%20Hotel%20Arihant%2C%20I%20would%20like%20to%20place%20an%20order.`;
 const IG_URL = 'https://www.instagram.com/arihantresto_108/';
 
 export default function ContactSection() {
@@ -91,7 +91,7 @@ export default function ContactSection() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-[#101418] hover:border-[#C49A45] hover:text-[#C49A45] transition-colors"
-                  aria-label="Follow Arihant Resto on Instagram"
+                  aria-label="Follow Hotel Arihant on Instagram"
                 >
                   <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
                     <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
@@ -114,7 +114,7 @@ export default function ContactSection() {
               allowFullScreen
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
-              title="Arihant Resto location on Google Maps — Railway Station Road, Raibag"
+              title="Hotel Arihant location on Google Maps — Railway Station Road, Raibag"
             />
           </div>
         </div>

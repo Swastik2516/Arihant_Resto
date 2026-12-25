@@ -91,9 +91,9 @@ function AuthPage({ view, setView, onAuth }: {
         {/* Logo */}
         <div className="mb-6 flex flex-col items-center gap-2">
           <div className="relative h-14 w-14 overflow-hidden rounded-full bg-[#EAE6DC]">
-            <Image src="/arihant-logo.png" alt="Arihant Resto" fill sizes="56px" className="object-cover" />
+            <Image src="/arihant-logo.png" alt="Hotel Arihant" fill sizes="56px" className="object-cover" />
           </div>
-          <p className="text-lg font-bold uppercase tracking-widest text-[#C49A45]">Arihant Resto</p>
+          <p className="text-lg font-bold uppercase tracking-widest text-[#C49A45]">HOTEL ARIHANT</p>
           <p className="text-sm text-[#53351E]/60">Online Ordering</p>
         </div>
 
@@ -264,10 +264,10 @@ function MenuPage({ member, onLogout }: { member: Member; onLogout: () => void }
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
             <div className="relative h-9 w-9 overflow-hidden rounded-full bg-white">
-              <Image src="/arihant-logo.png" alt="Arihant Resto" fill sizes="36px" className="object-cover" />
+              <Image src="/arihant-logo.png" alt="Hotel Arihant" fill sizes="36px" className="object-cover" />
             </div>
             <div>
-              <p className="text-sm font-bold uppercase tracking-widest text-[#C49A45]">Arihant Resto</p>
+              <p className="text-sm font-bold uppercase tracking-widest text-[#C49A45]">HOTEL ARIHANT</p>
               <p className="text-[10px] text-white/50">Hi, {member.name}</p>
             </div>
           </div>

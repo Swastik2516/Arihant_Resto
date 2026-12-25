@@ -4,7 +4,7 @@ import Link from 'next/link';
 const MAPS_URL =
   'https://www.google.com/maps/search/?api=1&query=Arihant+Resto,+Railway+Station+Road,+Opposite+BPCL+Pump,+Raibag,+Belagavi,+Karnataka+591317';
 const IG_URL = 'https://www.instagram.com/arihantresto_108/';
-const WA_URL = 'https://wa.me/919986593284?text=Hi%20Arihant%20Resto%2C%20I%20would%20like%20to%20place%20an%20order.';
+const WA_URL = 'https://wa.me/919986593284?text=Hi%20Hotel%20Arihant%2C%20I%20would%20like%20to%20place%20an%20order.';
 
 const QUICK_LINKS = [
   { label: 'Home',    href: '#home' },
@@ -29,7 +29,7 @@ export default function HomeFooter() {
               <div className="relative h-10 w-10 overflow-hidden rounded-full ring-2 ring-[#C49A45]/50 shrink-0">
                 <Image
                   src="/arihant-logo.png"
-                  alt="Arihant Resto — Pure Veg Family Restaurant Raibag"
+                  alt="Hotel Arihant — Pure Veg Family Restaurant Raibag"
                   fill
                   sizes="40px"
                   className="object-cover"
@@ -37,7 +37,7 @@ export default function HomeFooter() {
               </div>
               <div>
                 <p className="text-sm font-bold tracking-widest text-[#C49A45] uppercase">
-                  Arihant Resto
+                  Hotel Arihant
                 </p>
                 <p className="text-[10px] text-white/40">Pure Veg Family Restaurant</p>
               </div>
@@ -52,7 +52,7 @@ export default function HomeFooter() {
                 href={IG_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Arihant Resto on Instagram"
+                aria-label="Hotel Arihant on Instagram"
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/40 hover:border-[#C49A45]/50 hover:text-[#C49A45] transition-colors"
               >
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
@@ -65,7 +65,7 @@ export default function HomeFooter() {
                 href={WA_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Arihant Resto on WhatsApp"
+                aria-label="Hotel Arihant on WhatsApp"
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/40 hover:border-green-500/50 hover:text-green-400 transition-colors"
               >
                 <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -149,7 +149,7 @@ export default function HomeFooter() {
         {/* Bottom bar */}
         <div className="mt-12 border-t border-white/8 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs text-white/30">
-            © {new Date().getFullYear()} Arihant Resto. All rights reserved.
+            © {new Date().getFullYear()} Hotel Arihant. All rights reserved.
           </p>
           <div className="flex items-center gap-4">
             <Link href="/privacy-policy" className="text-xs text-white/30 hover:text-[#C49A45] transition-colors">

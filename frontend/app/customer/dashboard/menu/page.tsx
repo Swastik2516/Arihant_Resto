@@ -403,7 +403,7 @@ export default function CustomerMenuPage() {
                               ) : (
                                 <>
                                   <div className="flex justify-between text-slate-600">
-                                    <span>Distance from Arihant Resto</span>
+                                    <span>Distance from Hotel Arihant</span>
                                     <span className="font-semibold">{quote.distanceKm} km</span>
                                   </div>
                                   {quote.durationMinutes > 0 && (

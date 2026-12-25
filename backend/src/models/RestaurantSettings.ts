@@ -60,7 +60,7 @@ export interface IRestaurantSettings extends Document {
 
 const SettingsSchema = new Schema<IRestaurantSettings>(
   {
-    restaurantName:      { type: String, default: 'ARIHANT RESTO' },
+    restaurantName:      { type: String, default: 'HOTEL ARIHANT' },
     logoUrl:             { type: String, default: '/arihant-logo.png' },
     tagline:             { type: String, default: '' },
     address:             { type: String, default: '' },

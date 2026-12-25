@@ -50,7 +50,7 @@ export default function DashboardPage() {
   ] as const;
   return (
     <div className="space-y-6">
-      <div><h2 className="text-xl font-bold text-brand-ink">Good day</h2><p className="mt-1 text-sm text-brand-muted">Restaurant overview — Arihant Resto POS</p></div>
+      <div><h2 className="text-xl font-bold text-brand-ink">Good day</h2><p className="mt-1 text-sm text-brand-muted">Restaurant overview — Hotel Arihant POS</p></div>
       {data.completedOrders > 0 && <p className="text-sm text-brand-success">{data.completedOrders} completed · {data.cancelledOrders} cancelled · Net operating balance {money(data.netOperatingBalancePaise)}</p>}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
         {stats.map(([label, value, Icon]) => <StatCard key={label} label={label} value={value} icon={Icon} accent="#956B20" />)}

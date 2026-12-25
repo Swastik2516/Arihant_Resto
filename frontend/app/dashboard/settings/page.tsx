@@ -249,7 +249,7 @@ export default function SettingsPage() {
           <Globe className="h-5 w-5 text-[#C49A45]" />
           <h2 className="font-semibold text-[#101418]">Delivery Pricing</h2>
         </div>
-        <p className="text-xs text-slate-500">Restaurant location is used to calculate driving distance to customer. Arihant Resto Raibag coordinates are pre-set.</p>
+        <p className="text-xs text-slate-500">Restaurant location is used to calculate driving distance to customer. Hotel Arihant Raibag coordinates are pre-set.</p>
         <div className="grid sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">Restaurant Latitude</label>

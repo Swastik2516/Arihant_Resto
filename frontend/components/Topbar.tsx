@@ -59,7 +59,7 @@ export default function Topbar({ managerName }: TopbarProps) {
     '/dashboard/customers': 'Customers',
     '/dashboard/online-orders': 'Online Orders',
     '/dashboard/settings': 'Settings',
-  } as Record<string, string>)[pathname] ?? 'Arihant Resto POS';
+  } as Record<string, string>)[pathname] ?? 'Hotel Arihant POS';
 
   function playAlert() {
     try {
@@ -142,7 +142,7 @@ export default function Topbar({ managerName }: TopbarProps) {
     <header data-print-hide className="z-10 flex min-h-[68px] shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 shadow-sm sm:px-6">
       <div className="min-w-0 pl-10 md:pl-0">
         <h1 className="truncate text-base font-semibold text-brand-ink sm:text-lg">{title}</h1>
-        <p className="hidden text-xs text-brand-muted sm:block">Arihant Resto POS</p>
+        <p className="hidden text-xs text-brand-muted sm:block">Hotel Arihant POS</p>
       </div>
 
       <div className="flex shrink-0 items-center gap-3">

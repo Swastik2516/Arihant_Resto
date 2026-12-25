@@ -71,7 +71,7 @@ export default function HeroSection() {
         {/* Subheading */}
         <p className="text-base sm:text-lg text-white/60 max-w-2xl mx-auto leading-relaxed">
           Enjoy delicious food, authentic flavours and memorable family dining at{' '}
-          <span className="text-white/80 font-medium">Arihant Resto, Raibag.</span>
+          <span className="text-white/80 font-medium">Hotel Arihant, Raibag.</span>
         </p>
 
         {/* CTA Buttons */}

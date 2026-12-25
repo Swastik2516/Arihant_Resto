@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
-  description: 'Privacy Policy for Arihant Resto — how we collect, use and protect your personal information.',
+  description: 'Privacy Policy for Hotel Arihant — how we collect, use and protect your personal information.',
   robots: { index: true, follow: true },
 };
 
@@ -23,7 +23,7 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2 className="text-lg font-semibold text-[#101418] mb-2">1. Information We Collect</h2>
             <p>
-              When you register or place an order on Arihant Resto, we collect your name, email
+              When you register or place an order on Hotel Arihant, we collect your name, email
               address, phone number and delivery address. We do not collect payment card details —
               all payments are handled in person (cash, UPI on delivery or pay at restaurant).
             </p>
