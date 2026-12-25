@@ -14,6 +14,7 @@ export interface KotData {
   orderType: string;
   items: KotItem[];
   createdAt?: string;
+  waiterName?: string;
 }
 
 interface Props {
@@ -51,7 +52,8 @@ export default function PrintableKOT({ kot, isAdditional = false }: Props) {
     <div className="kot-receipt">
 
       {/* ── Header ─────────────────────────────────────────────────────── */}
-      <p className="rct-name">ARIHANT RESTO</p>
+      <p className="rct-name">ARIHANTA HOTEL</p>
+      <p className="rct-tagline">PURE VEG FAMILY RESTAURANT</p>
       <p className="rct-kot-sub">KITCHEN ORDER TICKET</p>
 
       <div className="rct-dash" />
@@ -63,6 +65,11 @@ export default function PrintableKOT({ kot, isAdditional = false }: Props) {
             <td className="rct-meta-key">KOT No</td>
             <td className="rct-meta-sep">:</td>
             <td className="rct-meta-val">{kot.kotNumber}</td>
+          </tr>
+          <tr>
+            <td className="rct-meta-key">Order No</td>
+            <td className="rct-meta-sep">:</td>
+            <td className="rct-meta-val">{kot.orderNumber}</td>
           </tr>
           <tr>
             <td className="rct-meta-key">Table</td>
@@ -79,6 +86,13 @@ export default function PrintableKOT({ kot, isAdditional = false }: Props) {
             <td className="rct-meta-sep">:</td>
             <td className="rct-meta-val">{istTime(kot.createdAt)}</td>
           </tr>
+          {kot.waiterName && (
+            <tr>
+              <td className="rct-meta-key">Waiter</td>
+              <td className="rct-meta-sep">:</td>
+              <td className="rct-meta-val">{kot.waiterName}</td>
+            </tr>
+          )}
         </tbody>
       </table>
 

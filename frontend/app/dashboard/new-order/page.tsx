@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Minus, Plus, Search, Trash2 } from 'lucide-react';
-import { apiGet, apiPost } from '@/lib/api';
+import { apiGet, apiMe, apiPost } from '@/lib/api';
 import { useThermalPrint } from '@/hooks/useThermalPrint';
 import { type KotData } from '@/components/printing/PrintableKOT';
 import { type BillData } from '@/components/printing/PrintableBill';
@@ -58,6 +58,7 @@ export default function NewOrderPage() {
   const [items, setItems] = useState<FoodItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
+  const [waiterName, setWaiterName] = useState('');
   const [orderType, setOrderType] = useState<'DINE_IN' | 'PARCEL' | 'PARTY'>('DINE_IN');
   const [discountType, setDiscountType] = useState<'PERCENT' | 'FIXED'>('FIXED');
   const [discountValue, setDiscountValue] = useState('0');
@@ -80,15 +81,17 @@ export default function NewOrderPage() {
         const requestedType = params.get('type');
         const requestedOrderId = params.get('orderId');
         const requestedTableId = params.get('tableId');
-        const [menu, categoryList, tableList] = await Promise.all([
+        const [menu, categoryList, tableList, me] = await Promise.all([
           apiGet<FoodItem[]>('/api/menu/items?limit=500'),
           apiGet<Category[]>('/api/menu/categories'),
           apiGet<Table[]>('/api/tables'),
+          apiMe().catch(() => null),
         ]);
         if (!active) return;
         setItems(menu);
         setCategories(categoryList);
         setTables(tableList.filter(t => t.status === 'AVAILABLE' || t._id === requestedTableId));
+        if (me?.name) setWaiterName(me.name);
         if (requestedType === 'PARCEL' || requestedType === 'PARTY') setOrderType(requestedType);
         if (requestedTableId) setTableId(requestedTableId);
         if (requestedOrderId) {
@@ -210,6 +213,7 @@ export default function NewOrderPage() {
           orderType:   kotRaw.orderType,
           items:       kotRaw.items,
           createdAt:   kotRaw.createdAt,
+          waiterName:  waiterName || undefined,
         };
         void printKot(kotData, kotRaw.isAdditional);
       } else {

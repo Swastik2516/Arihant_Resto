@@ -60,7 +60,7 @@ function istNow(): string {
   });
 }
 
-export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false): string {
+export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false, waiterName?: string): string {
   const now = istNow();
   const [datePart, timePart] = now.split(', ');
   const tableLabel = kot.tableNumber
@@ -68,7 +68,8 @@ export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false): stri
     : kot.orderType === 'PARTY' ? 'Party' : 'Parcel';
 
   const lines: string[] = [
-    center('ARIHANT RESTO'),
+    center('ARIHANTA HOTEL'),
+    center('PURE VEG FAMILY RESTAURANT'),
     center('KITCHEN ORDER TICKET'),
     line('-'),
     cols('KOT Number:', kot.kotNumber),
@@ -77,12 +78,17 @@ export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false): stri
     cols('Time:', timePart ?? ''),
     cols('Order Type:', orderTypeLabel(kot.orderType)),
     cols('Table Number:', tableLabel),
+  ];
+
+  if (waiterName) lines.push(cols('Waiter:', waiterName));
+
+  lines.push(
     line('-'),
     center(isAdditional ? '*** ADDITIONAL ORDER ***' : '*** NEW ORDER ***'),
     line('-'),
     cols('ITEM', 'QTY'),
     line('-'),
-  ];
+  );
 
   let totalQty = 0;
   for (const item of kot.items) {
@@ -119,7 +125,7 @@ export function formatBillReceipt(
     : orderTypeLabel(bill.orderType);
 
   const lines: string[] = [
-    center(settings.restaurantName || 'ARIHANT RESTO'),
+    center(settings.restaurantName || 'ARIHANTA HOTEL'),
     center(settings.tagline || 'PURE VEG FAMILY RESTAURANT'),
   ];
 
@@ -134,6 +140,7 @@ export function formatBillReceipt(
   if (isDuplicate) lines.push(center('** DUPLICATE COPY **'));
   lines.push(line('-'));
   lines.push(cols('Bill No:', bill.invoiceNumber));
+  lines.push(cols('Order No:', bill.orderNumber));
   lines.push(cols('Date:', datePart ?? now));
   lines.push(cols('Time:', timePart ?? ''));
   lines.push(cols('Order Type:', orderTypeLabel(bill.orderType)));
@@ -183,7 +190,7 @@ export function formatBillReceipt(
 
   lines.push(line('-'));
   lines.push(center(settings.invoiceFooter || 'THANK YOU FOR VISITING!'));
-  lines.push(center('Visit us again.'));
+  lines.push(center(`Visit Again | Ph: ${settings.phone1 || '9986593284'}`));
   lines.push('');
 
   return lines.join('\n');

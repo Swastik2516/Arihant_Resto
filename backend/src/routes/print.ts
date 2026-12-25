@@ -5,6 +5,7 @@ import { asyncHandler, AppError } from '../middleware/errorHandler';
 import { PrintJob } from '../models/PrintJob';
 import { KitchenOrder } from '../models/KitchenOrder';
 import { Bill } from '../models/Bill';
+import { Manager } from '../models/Manager';
 import { getOrCreateSettings } from '../services/settingsService';
 import { ok } from '../utils/response';
 import { formatKotReceipt, formatBillReceipt } from '../utils/receiptFormatter';
@@ -34,13 +35,14 @@ router.post('/kot/:kotId', asyncHandler(async (req: AuthRequest, res: Response) 
   if (!kot) throw new AppError('KOT not found', 404);
 
   const settings = await getOrCreateSettings();
+  const manager = await Manager.findById(kot.createdBy).select('name').lean();
   const job = await PrintJob.create({
     type: 'KOT',
     referenceId: String(kot._id),
     referenceNumber: kot.kotNumber,
     printerName: settings.printerName || '',
     copies: settings.kotCopies || 1,
-    content: formatKotReceipt(kot, isAdditional),
+    content: formatKotReceipt(kot, isAdditional, manager?.name),
     status: 'QUEUED',
     createdBy: req.manager!.id,
   });
@@ -72,7 +74,7 @@ router.post('/test', asyncHandler(async (req: AuthRequest, res: Response) => {
   const settings = await getOrCreateSettings();
   const content = [
     '==========================================',
-    '            ARIHANT RESTO',
+    '           ARIHANTA HOTEL',
     '             TEST PRINT',
     '==========================================',
     `Printer : ${settings.printerName || 'Default'}`,

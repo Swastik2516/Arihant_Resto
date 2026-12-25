@@ -10,6 +10,7 @@ import { KitchenOrder } from '../models/KitchenOrder';
 import { Bill, InvoiceCounter } from '../models/Bill';
 import { Payment } from '../models/Payment';
 import { Customer } from '../models/Customer';
+import { Manager } from '../models/Manager';
 import { PrintJob } from '../models/PrintJob';
 import { getOrCreateSettings } from '../services/settingsService';
 import { calculateOrderFinancials } from '../services/taxService';
@@ -246,13 +247,15 @@ router.post('/orders/:id/kot', asyncHandler(async (req: AuthRequest, res: Respon
   if (process.env.PRINT_MODE !== 'browser') {
     try {
       const settings = await getOrCreateSettings();
+      const manager = await Manager.findById(req.manager!.id).select('name').lean();
+      const waiterName = manager?.name;
       const pj = await PrintJob.create({
         type: 'KOT',
         referenceId: String(kot!._id),
         referenceNumber: kot!.kotNumber,
         printerName: settings.printerName || '',
         copies: settings.kotCopies || 1,
-        content: formatKotReceipt(kot!, isAdditional),
+        content: formatKotReceipt(kot!, isAdditional, waiterName),
         status: 'QUEUED',
         createdBy: req.manager!.id,
       });

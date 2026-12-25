@@ -83,8 +83,8 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
     <div className="bill-receipt">
 
       {/* Header */}
-      <p className="rct-name">ARIHANT RESTO</p>
-      <p className="rct-tagline">Pure Veg Family Restaurant</p>
+      <p className="rct-name">ARIHANTA HOTEL</p>
+      <p className="rct-tagline">PURE VEG FAMILY RESTAURANT</p>
       <p className="rct-addr">Railway Station Road, Opp. BPCL Pump</p>
       <p className="rct-addr">Raibag, Karnataka – 591317</p>
       <p className="rct-addr">Ph: 9986593284</p>
@@ -101,6 +101,7 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
       <table className="rct-meta">
         <tbody>
           <tr><td className="rct-meta-key">Bill No</td><td className="rct-meta-sep">:</td><td className="rct-meta-val">{bill.invoiceNumber}</td></tr>
+          <tr><td className="rct-meta-key">Order No</td><td className="rct-meta-sep">:</td><td className="rct-meta-val">{bill.orderNumber}</td></tr>
           <tr><td className="rct-meta-key">Date</td><td className="rct-meta-sep">:</td><td className="rct-meta-val">{istDate(bill.createdAt)}</td></tr>
           <tr><td className="rct-meta-key">Time</td><td className="rct-meta-sep">:</td><td className="rct-meta-val">{istTime(bill.createdAt)}</td></tr>
           {bill.tableNumber != null ? (
@@ -187,7 +188,7 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
 
       {/* Footer */}
       <p className="rct-footer rct-footer-main">THANK YOU FOR VISITING!</p>
-      <p className="rct-footer">Visit us again.</p>
+      <p className="rct-footer">Visit Again | Ph: 9986593284</p>
     </div>
   );
 }

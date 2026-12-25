@@ -238,6 +238,7 @@ export interface EscPosKotData {
   }>;
   createdAt?: string;
   isAdditional?: boolean;
+  waiterName?: string;
 }
 
 function orderTypeLabel(orderType: string, tableNumber?: number): string {
@@ -367,8 +368,7 @@ export function buildBillEscPos(bill: EscPosBillData, isDuplicate = false): stri
   // ── Footer ────────────────────────────────────────────────────────────────
   buf.alignCenter()
      .boldOn().line('THANK YOU FOR VISITING!').boldOff()
-     .line('Visit Again!')
-     .line('Ph: 9986593284');
+     .line('Visit Again | Ph: 9986593284');
 
   // Feed and cut
   buf.feed(3).cut();
@@ -393,11 +393,13 @@ export function buildKotEscPos(data: EscPosKotData): string {
 
   // ── Meta ──────────────────────────────────────────────────────────────────
   buf.line(`KOT No  : ${data.kotNumber}`);
+  buf.line(`Order No: ${data.orderNumber}`);
   buf.line(`Table   : ${tableLabel}`);
   if (data.createdAt) {
     buf.line(`Date    : ${istDate(data.createdAt)}`);
     buf.line(`Time    : ${istTime(data.createdAt)}`);
   }
+  if (data.waiterName) buf.line(`Waiter  : ${data.waiterName}`);
 
   buf.line(dashedLine());
 
