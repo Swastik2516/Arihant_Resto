@@ -77,114 +77,12 @@ function paymentLabel(m: string) {
   }
 }
 
-// ── Fixed-width column layout (matches receiptFormatter.ts exactly) ───────────
-// Total width = 42 chars: NAME=27, QTY=4, AMT=11
-// AMT=11 fits Rs.99999.00 (10 chars) with 1 space padding.
-const W_NAME = 27;
-const W_QTY  =  4;
-const W_AMT  = 11;
-const W_TOTAL = W_NAME + W_QTY + W_AMT; // 42
-
-function colPad(s: string, width: number, right = false): string {
-  const str = String(s);
-  if (str.length >= width) return str.slice(0, width);
-  const sp = ' '.repeat(width - str.length);
-  return right ? sp + str : str + sp;
-}
-
-function wrapName(text: string, maxLen: number): string[] {
-  const words = text.split(' ');
-  const lines: string[] = [];
-  let cur = '';
-  for (const w of words) {
-    const word = w.length > maxLen ? w.slice(0, maxLen) : w;
-    if (!cur) { cur = word; }
-    else if (cur.length + 1 + word.length <= maxLen) { cur += ' ' + word; }
-    else { lines.push(cur); cur = word; }
-  }
-  if (cur) lines.push(cur);
-  return lines.length ? lines : [''];
-}
-
-function twoColRow(label: string, val: string): string {
-  const maxL = W_TOTAL - val.length - 1;
-  const l = label.length > maxL ? label.slice(0, maxL) : label;
-  return l + ' '.repeat(W_TOTAL - l.length - val.length) + val;
-}
-
-function billLines(bill: BillData): string {
-  const SEP  = '-'.repeat(W_TOTAL);
-  const SEP2 = '='.repeat(W_TOTAL);
-  const out: string[] = [];
-
-  // Header row
-  out.push(SEP);
-  out.push(
-    colPad('ITEM', W_NAME) +
-    colPad('QTY',  W_QTY, true) +
-    colPad('AMOUNT', W_AMT, true)
-  );
-  out.push(SEP);
-
-  // Item rows
-  for (const item of bill.items) {
-    const label = item.variant && item.variant !== 'FULL'
-      ? `${item.name} (${item.variant})` : item.name;
-    const nameLines = wrapName(label, W_NAME);
-    const amt = rs(item.totalPaise);
-    out.push(
-      colPad(nameLines[0], W_NAME) +
-      colPad(String(item.quantity), W_QTY, true) +
-      colPad(amt, W_AMT, true)
-    );
-    for (let i = 1; i < nameLines.length; i++) {
-      out.push(colPad('  ' + nameLines[i], W_NAME) + ' '.repeat(W_QTY + W_AMT));
-    }
-  }
-
-  out.push(SEP);
-
-  // Summary rows
-  const halfGst = bill.gstRatePercent / 2;
-  out.push(twoColRow('Subtotal', rs(bill.subtotalPaise)));
-  if (bill.discountPaise > 0)
-    out.push(twoColRow('Discount', '- ' + rs(bill.discountPaise)));
-  if (bill.parcelChargePaise > 0)
-    out.push(twoColRow('Parcel Charge', rs(bill.parcelChargePaise)));
-  if (bill.cgstPaise > 0) {
-    out.push(twoColRow(`CGST @${halfGst}%`, rs(bill.cgstPaise)));
-    out.push(twoColRow(`SGST @${halfGst}%`, rs(bill.sgstPaise)));
-  }
-  if (bill.igstPaise > 0)
-    out.push(twoColRow(`IGST @${bill.gstRatePercent}%`, rs(bill.igstPaise)));
-  if (bill.roundOffPaise !== 0)
-    out.push(twoColRow('Round Off', rs(bill.roundOffPaise)));
-
-  // Grand total — visually prominent with === separators
-  out.push(SEP2);
-  out.push(twoColRow('GRAND TOTAL', rs(bill.grandTotalPaise)));
-  out.push(SEP2);
-
-  // Payment section
-  const showMethod = bill.paymentMethod && bill.paymentMethod.toUpperCase() !== 'PENDING';
-  if (showMethod)
-    out.push(twoColRow('Payment Mode', paymentLabel(bill.paymentMethod)));
-  if (bill.paidPaise > 0)
-    out.push(twoColRow('Paid Amount', rs(bill.paidPaise)));
-  if (bill.balancePaise > 0)
-    out.push(twoColRow('Balance Due', rs(bill.balancePaise)));
-  out.push(twoColRow(
-    'Status',
-    bill.paymentStatus === 'PAID' ? 'PAID' :
-    bill.paymentStatus === 'PARTIAL' ? 'PARTIAL' : 'UNPAID'
-  ));
-
-  return out.join('\n');
-}
-
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function PrintableBill({ bill, isDuplicate = false }: Props) {
+  const halfGst = bill.gstRatePercent / 2;
+  const showMethod = bill.paymentMethod && bill.paymentMethod.toUpperCase() !== 'PENDING';
+
   return (
     <div className="bill-receipt">
 
@@ -192,15 +90,13 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
       <p className="rct-name">ARIHANT HOTEL</p>
       <p className="rct-tagline">PURE VEG FAMILY RESTAURANT</p>
       <p className="rct-addr">Railway Station Road, Opp. BPCL Pump</p>
-      <p className="rct-addr">Raibag, Karnataka – 591317</p>
+      <p className="rct-addr">Raibag, Karnataka &#8211; 591317</p>
       <p className="rct-addr">Ph: 9986593284</p>
       {bill.gstinSnapshot && <p className="rct-addr">GSTIN: {bill.gstinSnapshot}</p>}
 
       <div className="rct-dash" />
-
       <p className="rct-title">TAX INVOICE</p>
       {isDuplicate && <p className="rct-dup">** DUPLICATE COPY **</p>}
-
       <div className="rct-dash" />
 
       {/* Meta */}
@@ -222,8 +118,62 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
 
       <div className="rct-dash" />
 
-      {/* Items + Summary + Grand Total + Payment — monospace fixed-width pre block */}
-      <pre className="rct-pre">{billLines(bill)}</pre>
+      {/* Items table — HTML table so item names are bold and wrap correctly */}
+      <table className="rct-items">
+        <thead>
+          <tr>
+            <th className="rct-col-item">ITEM</th>
+            <th className="rct-col-qty">QTY</th>
+            <th className="rct-col-amt">AMOUNT</th>
+          </tr>
+        </thead>
+        <tbody>
+          {bill.items.map((item, i) => {
+            const label = item.variant && item.variant !== 'FULL'
+              ? `${item.name} (${item.variant})` : item.name;
+            return (
+              <tr key={i} className="rct-item-row">
+                <td className="rct-col-item rct-item-name">{label}</td>
+                <td className="rct-col-qty">{item.quantity}</td>
+                <td className="rct-col-amt">{rs(item.totalPaise)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      <div className="rct-dash" />
+
+      {/* Summary */}
+      <table className="rct-summary">
+        <tbody>
+          <tr><td className="rct-sum-key">Subtotal</td><td className="rct-sum-val">{rs(bill.subtotalPaise)}</td></tr>
+          {bill.discountPaise > 0 && <tr><td className="rct-sum-key">Discount</td><td className="rct-sum-val">- {rs(bill.discountPaise)}</td></tr>}
+          {bill.parcelChargePaise > 0 && <tr><td className="rct-sum-key">Parcel Charge</td><td className="rct-sum-val">{rs(bill.parcelChargePaise)}</td></tr>}
+          {bill.cgstPaise > 0 && <>
+            <tr><td className="rct-sum-key">CGST @{halfGst}%</td><td className="rct-sum-val">{rs(bill.cgstPaise)}</td></tr>
+            <tr><td className="rct-sum-key">SGST @{halfGst}%</td><td className="rct-sum-val">{rs(bill.sgstPaise)}</td></tr>
+          </>}
+          {bill.igstPaise > 0 && <tr><td className="rct-sum-key">IGST @{bill.gstRatePercent}%</td><td className="rct-sum-val">{rs(bill.igstPaise)}</td></tr>}
+          {bill.roundOffPaise !== 0 && <tr><td className="rct-sum-key">Round Off</td><td className="rct-sum-val">{rs(bill.roundOffPaise)}</td></tr>}
+        </tbody>
+      </table>
+
+      {/* Grand total */}
+      <div className="rct-total-row">
+        <span className="rct-total-label">GRAND TOTAL</span>
+        <span className="rct-total-amt">{rs(bill.grandTotalPaise)}</span>
+      </div>
+
+      {/* Payment */}
+      <table className="rct-summary">
+        <tbody>
+          {showMethod && <tr><td className="rct-sum-key">Payment Mode</td><td className="rct-sum-val">{paymentLabel(bill.paymentMethod)}</td></tr>}
+          {bill.paidPaise > 0 && <tr><td className="rct-sum-key">Paid Amount</td><td className="rct-sum-val">{rs(bill.paidPaise)}</td></tr>}
+          {bill.balancePaise > 0 && <tr><td className="rct-sum-key rct-sum-bold">Balance Due</td><td className="rct-sum-val rct-sum-bold">{rs(bill.balancePaise)}</td></tr>}
+          <tr><td className="rct-sum-key">Status</td><td className="rct-sum-val">{bill.paymentStatus === 'PAID' ? 'PAID' : bill.paymentStatus === 'PARTIAL' ? 'PARTIAL' : 'UNPAID'}</td></tr>
+        </tbody>
+      </table>
 
       <div className="rct-dash" />
 

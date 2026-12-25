@@ -46,68 +46,44 @@ function tableLabel(kot: KotData): string {
   return 'PARCEL';
 }
 
-// ── Fixed-width KOT columns: QTY(6) left, ITEMS(36) right — total=42 ─────────
-const KOT_QTY_W  =  6;
-const KOT_NAME_W = 36;
-
-function wrapKot(text: string, maxLen: number): string[] {
-  const words = text.split(' ');
-  const lines: string[] = [];
-  let cur = '';
-  for (const w of words) {
-    const word = w.length > maxLen ? w.slice(0, maxLen) : w;
-    if (!cur) { cur = word; }
-    else if (cur.length + 1 + word.length <= maxLen) { cur += ' ' + word; }
-    else { lines.push(cur); cur = word; }
-  }
-  if (cur) lines.push(cur);
-  return lines.length ? lines : [''];
-}
-
-function kotLines(kot: KotData): string {
-  const SEP = '-'.repeat(KOT_QTY_W + KOT_NAME_W);
-  const out: string[] = [];
-
-  out.push('QTY'.padEnd(KOT_QTY_W) + 'ITEMS');
-  out.push(SEP);
-
-  for (const item of kot.items) {
-    const label = item.variant && item.variant !== 'FULL'
-      ? `${item.name} (${item.variant})` : item.name;
-    const nameLines = wrapKot(label, KOT_NAME_W);
-    out.push(String(item.quantity).padEnd(KOT_QTY_W) + nameLines[0]);
-    for (let i = 1; i < nameLines.length; i++) {
-      out.push(' '.repeat(KOT_QTY_W) + nameLines[i]);
-    }
-    if (item.instructions) out.push(' '.repeat(KOT_QTY_W) + '** ' + item.instructions);
-    out.push('');
-  }
-
-  out.push(SEP);
-  return out.join('\n');
-}
-
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function PrintableKOT({ kot, isAdditional = false }: Props) {
   return (
     <div className="kot-receipt">
 
-      {/* Header */}
       <p className="rct-name">ARIHANT HOTEL</p>
-
       <div className="rct-dash" />
-
-      {/* Large centered meta */}
       <p className="rct-kot-table">TABLE: {tableLabel(kot)}</p>
       <p className="rct-kot-number">KOT: {kot.kotNumber}&nbsp;&nbsp;({isAdditional ? 'CHANGED' : 'NEW ORDER'})</p>
       <p className="rct-kot-type">{kot.orderType.replace('_', ' ')}</p>
-      <p className="rct-kot-datetime">{istDate(kot.createdAt)}&nbsp;&nbsp;{istTime(kot.createdAt)}{kot.waiterName ? `  (${kot.waiterName})` : ''}</p>
-
+      <p className="rct-kot-datetime">{istDate(kot.createdAt)}&nbsp;&nbsp;{istTime(kot.createdAt)}{kot.waiterName ? `  (${kot.waiterName})` : ''}</p>
       <div className="rct-dash" />
 
-      {/* Items — monospace fixed-width pre block */}
-      <pre className="rct-pre">{kotLines(kot)}</pre>
+      {/* Items — HTML table so names wrap and never overflow 72mm */}
+      <table className="kot-items">
+        <thead>
+          <tr>
+            <th className="kot-col-qty-hdr">QTY</th>
+            <th className="kot-col-item-hdr">ITEM</th>
+          </tr>
+        </thead>
+        <tbody>
+          {kot.items.map((item, i) => {
+            const label = item.variant && item.variant !== 'FULL'
+              ? `${item.name} (${item.variant})` : item.name;
+            return (
+              <tr key={i} className="kot-item">
+                <td className="kot-item-qty">{item.quantity}</td>
+                <td className="kot-item-name">
+                  {label}
+                  {item.instructions && <div className="kot-item-note">** {item.instructions}</div>}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
 
       <div className="rct-dash" />
     </div>

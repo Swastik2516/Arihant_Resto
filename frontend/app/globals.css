@@ -239,13 +239,7 @@
   word-break: break-word;
 }
 
-/* ── Items table ──────────────────────────────────────────────────────────── */
-/*
- * 3-column layout on 72mm usable width:
- *   Item  62% (~45mm) — wraps, never truncates
- *   Qty   10% (~7mm)  — right-aligned
- *   Amt   28% (~20mm) — right-aligned, fits Rs.99999.00
- */
+/* ── Bill items table ─────────────────────────────────────────────────────── */
 #thermal-print-root .rct-items {
   width: 100%;
   border-collapse: collapse;
@@ -254,14 +248,14 @@
 }
 #thermal-print-root .rct-items th,
 #thermal-print-root .rct-items td {
-  padding: 0.8px 1px;
+  padding: 1px 1px;
   vertical-align: top;
 }
 #thermal-print-root .rct-items thead th {
   font-weight: bold;
-  font-size: 10.5px;
+  font-size: 11px;
   border-bottom: 1px dashed #000;
-  padding-bottom: 1.5px;
+  padding-bottom: 2px;
 }
 #thermal-print-root .rct-item-row {
   page-break-inside: avoid;
@@ -275,6 +269,11 @@
 }
 #thermal-print-root .rct-col-qty  { width: 10%; text-align: right; white-space: nowrap; }
 #thermal-print-root .rct-col-amt  { width: 28%; text-align: right; white-space: nowrap; }
+/* Bold item names on bill */
+#thermal-print-root .rct-item-name {
+  font-weight: bold;
+  font-size: 11.5px;
+}
 
 /* ── Summary table ────────────────────────────────────────────────────────── */
 #thermal-print-root .rct-summary {
@@ -366,29 +365,57 @@
   margin: 0.5mm 0;
 }
 
-/* KOT pre block — larger font for kitchen readability */
-#thermal-print-root .kot-receipt .rct-pre {
+/* KOT items table */
+#thermal-print-root .kot-items {
+  width: 100%;
+  border-collapse: collapse;
   font-size: 13px;
   font-weight: bold;
-  line-height: 1.5;
 }
-
-/* Order type banner — kept for backward compat */
-#thermal-print-root .rct-kot-banner {
+#thermal-print-root .kot-items th {
+  padding: 1px 2px 2px;
+  vertical-align: bottom;
+  font-size: 12px;
+  border-bottom: 1px dashed #000;
+}
+#thermal-print-root .kot-items td {
+  padding: 2px 2px;
+  vertical-align: top;
+}
+#thermal-print-root .kot-col-qty-hdr {
+  width: 18%;
+  text-align: left;
+}
+#thermal-print-root .kot-col-item-hdr {
+  width: 82%;
+  text-align: left;
+}
+#thermal-print-root .kot-item {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+#thermal-print-root .kot-item-qty {
+  width: 18%;
+  font-size: 15px;
+  font-weight: bold;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: top;
+  padding-top: 2px;
+}
+#thermal-print-root .kot-item-name {
+  width: 82%;
   font-size: 14px;
   font-weight: bold;
-  text-align: center;
-  margin: 1mm 0;
-  letter-spacing: 0.5px;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.4;
 }
-
-/* KOT footer */
-#thermal-print-root .rct-kot-footer {
-  font-size: 12px;
-  font-weight: bold;
-  text-align: center;
-  margin: 1mm 0 0;
-  letter-spacing: 0.5px;
+#thermal-print-root .kot-item-note {
+  font-size: 11px;
+  font-weight: normal;
+  font-style: italic;
+  margin-top: 1px;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
