@@ -33,29 +33,23 @@ function txt(s: string): Buffer {
 // Lines the receiptFormatter explicitly centers by padding with spaces.
 // We detect them by exact match rather than fragile heuristics.
 const BOLD_CENTER_LINES = new Set([
-  'ARIHANT HOTEL',
-  'KITCHEN ORDER TICKET',
+  'HOTEL ARIHANT',
+  'KITCHEN ORDER',
   'TAX INVOICE',
-  '*** KITCHEN COPY ***',
-  '*** NEW ORDER ***',
-  '*** ADDITIONAL ORDER ***',
-  '** DUPLICATE COPY **',
-  'CUSTOMER BILL',
   'PURE VEG FAMILY RESTAURANT',
+  'THANK YOU FOR VISITING!',
 ]);
 
-// Lines that should be centered but not bold
 const CENTER_LINES = new Set([
-  'THANK YOU FOR VISITING!',
   'Visit us again.',
 ]);
 
-// KOT lines that need double-height bold (TABLE:, KOT:)
-function isKotLargeLine(trimmed: string): boolean {
-  return /^TABLE:\s*\S/.test(trimmed) || /^KOT:\s*\S/.test(trimmed);
+// KOT header lines that should be centered bold (TABLE N, KOT: N)
+function isKotHeaderLine(trimmed: string): boolean {
+  return /^TABLE\s+\S/.test(trimmed) || /^KOT:\s*\S/.test(trimmed);
 }
 
-// KOT item lines: QTY(1-3 digits) followed by spaces then item name
+// KOT item lines: 1-3 digits then spaces then text
 function isKotItemLine(line: string): boolean {
   return /^\d{1,3}\s{2,}\S/.test(line);
 }
@@ -72,15 +66,11 @@ function buildEscpos(content: string): Buffer {
       continue;
     }
 
-    // Double-height bold for TABLE: and KOT: lines
-    if (isKotLargeLine(trimmed)) {
-      const CMD_DH_ON  = Buffer.from([ESC, 0x21, 0x10]); // double height
-      const CMD_DH_OFF = Buffer.from([ESC, 0x21, 0x00]);
-      parts.push(CMD_ALIGN_CTR, CMD_BOLD_ON, CMD_DH_ON, txt(trimmed), CMD_DH_OFF, CMD_BOLD_OFF, CMD_ALIGN_LEFT);
+    if (isKotHeaderLine(trimmed)) {
+      parts.push(CMD_ALIGN_CTR, CMD_BOLD_ON, txt(trimmed), CMD_BOLD_OFF, CMD_ALIGN_LEFT);
       continue;
     }
 
-    // Bold for KOT item lines (qty + item name)
     if (isKotItemLine(line)) {
       parts.push(CMD_BOLD_ON, txt(line), CMD_BOLD_OFF);
       continue;
@@ -96,6 +86,7 @@ function buildEscpos(content: string): Buffer {
       continue;
     }
 
+    // Centered address/phone lines: leading spaces, no colon, no trailing digit
     const isAddressLine =
       line.startsWith('  ') &&
       !trimmed.includes(':') &&

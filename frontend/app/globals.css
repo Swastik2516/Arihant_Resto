@@ -331,55 +331,53 @@
    KOT-SPECIFIC STYLES
    ══════════════════════════════════════════════════════════════════════════════ */
 
-/* TABLE: large bold centered */
+/* TABLE N — medium bold centered */
 #thermal-print-root .rct-kot-table {
-  font-size: 20px;
+  font-size: 13px;
   font-weight: bold;
   text-align: center;
-  margin: 1mm 0 0.5mm;
-  letter-spacing: 1px;
+  margin: 0.5mm 0 0;
+  letter-spacing: 0.5px;
 }
 
-/* KOT: number + NEW ORDER/CHANGED */
+/* KOT: number */
 #thermal-print-root .rct-kot-number {
-  font-size: 18px;
+  font-size: 12px;
   font-weight: bold;
   text-align: center;
-  margin: 0.5mm 0;
-  letter-spacing: 0.5px;
+  margin: 0;
 }
 
-/* Order type (DINE IN / PARCEL etc.) */
+/* Order type */
 #thermal-print-root .rct-kot-type {
-  font-size: 15px;
+  font-size: 11px;
   font-weight: bold;
   text-align: center;
-  margin: 0.5mm 0;
-  letter-spacing: 0.5px;
+  margin: 0 0 0.5mm;
 }
 
 /* Date / time / staff line */
 #thermal-print-root .rct-kot-datetime {
-  font-size: 11px;
+  font-size: 10px;
   text-align: center;
-  margin: 0.5mm 0;
+  margin: 0.3mm 0;
 }
 
 /* KOT items table */
 #thermal-print-root .kot-items {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
-  font-weight: bold;
+  font-size: 11px;
 }
 #thermal-print-root .kot-items th {
   padding: 1px 2px 2px;
   vertical-align: bottom;
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: bold;
   border-bottom: 1px dashed #000;
 }
 #thermal-print-root .kot-items td {
-  padding: 2px 2px;
+  padding: 1.5px 2px;
   vertical-align: top;
 }
 #thermal-print-root .kot-col-qty-hdr {
@@ -396,23 +394,22 @@
 }
 #thermal-print-root .kot-item-qty {
   width: 18%;
-  font-size: 15px;
+  font-size: 11px;
   font-weight: bold;
   text-align: left;
   white-space: nowrap;
   vertical-align: top;
-  padding-top: 2px;
 }
 #thermal-print-root .kot-item-name {
   width: 82%;
-  font-size: 14px;
+  font-size: 11px;
   font-weight: bold;
   overflow-wrap: break-word;
   word-break: break-word;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 #thermal-print-root .kot-item-note {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: normal;
   font-style: italic;
   margin-top: 1px;

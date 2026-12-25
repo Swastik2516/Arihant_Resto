@@ -15,7 +15,7 @@ console.log('=== KOT CHANGED ===');
 console.log(formatKotReceipt(kot, true));
 
 const s = {
-  restaurantName: 'ARIHANT HOTEL', tagline: 'PURE VEG FAMILY RESTAURANT',
+  restaurantName: 'HOTEL ARIHANT', tagline: 'PURE VEG FAMILY RESTAURANT',
   address: 'Railway Station Road, Opp. BPCL Pump, Raibag, Karnataka - 591317',
   phone1: '9986593284', gstStatus: 'UNREGISTERED',
   invoiceFooter: 'THANK YOU FOR VISITING!', paperWidthMm: 80,

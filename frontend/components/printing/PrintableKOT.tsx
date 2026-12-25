@@ -52,13 +52,20 @@ export default function PrintableKOT({ kot, isAdditional = false }: Props) {
   return (
     <div className="kot-receipt">
 
-      <p className="rct-name">ARIHANT HOTEL</p>
+      <p className="rct-name">HOTEL ARIHANT</p>
+      <p className="rct-kot-sub">KITCHEN ORDER</p>
       <div className="rct-dash" />
-      <p className="rct-kot-table">TABLE: {tableLabel(kot)}</p>
-      <p className="rct-kot-number">KOT: {kot.kotNumber}&nbsp;&nbsp;({isAdditional ? 'CHANGED' : 'NEW ORDER'})</p>
+      <p className="rct-kot-table">TABLE {tableLabel(kot)}</p>
+      <p className="rct-kot-number">KOT: {kot.kotNumber}{isAdditional ? ' (CHANGED)' : ''}</p>
       <p className="rct-kot-type">{kot.orderType.replace('_', ' ')}</p>
-      <p className="rct-kot-datetime">{istDate(kot.createdAt)}&nbsp;&nbsp;{istTime(kot.createdAt)}{kot.waiterName ? `  (${kot.waiterName})` : ''}</p>
       <div className="rct-dash" />
+      <table className="rct-meta">
+        <tbody>
+          <tr><td className="rct-meta-key">Date</td><td className="rct-meta-sep">:</td><td className="rct-meta-val">{istDate(kot.createdAt)}</td></tr>
+          <tr><td className="rct-meta-key">Time</td><td className="rct-meta-sep">:</td><td className="rct-meta-val">{istTime(kot.createdAt)}</td></tr>
+          {kot.waiterName && <tr><td className="rct-meta-key">By</td><td className="rct-meta-sep">:</td><td className="rct-meta-val">{kot.waiterName}</td></tr>}
+        </tbody>
+      </table>
 
       {/* Items — HTML table so names wrap and never overflow 72mm */}
       <table className="kot-items">

@@ -4,7 +4,7 @@ import { IRestaurantSettings } from '../models/RestaurantSettings';
 
 // 80mm thermal printer — Generic/Text GDI driver: safe usable width is 42 chars.
 const WIDTH = 42;
-const RESTAURANT_NAME = 'ARIHANT HOTEL';
+const RESTAURANT_NAME = 'HOTEL ARIHANT';
 
 function line(char = '-'): string { return char.repeat(WIDTH); }
 
@@ -71,28 +71,30 @@ export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false, waite
 
   const orderTypeDisplay = orderTypeLabel(kot.orderType).toUpperCase();
   const staffName = waiterName || '';
-  const dateTimeStaff = `${datePart ?? now}  ${timePart ?? ''}${staffName ? `  (${staffName})` : ''}`;
 
   const lines: string[] = [
     '',
     center(RESTAURANT_NAME),
+    center('KITCHEN ORDER'),
     '',
-    center(`TABLE: ${tableDisplay}`),
-    '',
-    center(`KOT: ${kot.kotNumber}  (${isAdditional ? 'CHANGED' : 'NEW ORDER'})`),
-    '',
+    center(`TABLE ${tableDisplay}`),
+    center(`KOT: ${kot.kotNumber}${isAdditional ? ' (CHANGED)' : ''}`),
     center(orderTypeDisplay),
     '',
-    center(dateTimeStaff),
-    line('-'),
-    // QTY col=6, ITEMS col=36 — QTY on left, ITEMS on right
-    'QTY'.padEnd(6) + 'ITEMS',
-    line('-'),
+    cols('Date:', datePart ?? now),
+    cols('Time:', timePart ?? ''),
   ];
 
-  // QTY(6) ITEMS — QTY left-aligned, item name left-aligned after gap
+  if (staffName) lines.push(cols('By:', staffName));
+
+  lines.push(
+    line('-'),
+    'QTY'.padEnd(6) + 'ITEM',
+    line('-'),
+  );
+
   const QTY_W  = 6;
-  const ITEM_W = WIDTH - QTY_W; // 36
+  const ITEM_W = WIDTH - QTY_W;
 
   for (const item of kot.items) {
     const label = item.variant && item.variant !== 'FULL'
@@ -108,7 +110,6 @@ export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false, waite
         lines.push(' '.repeat(QTY_W) + l)
       );
     }
-    lines.push('');
   }
 
   lines.push(line('-'));

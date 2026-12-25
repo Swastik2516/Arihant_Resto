@@ -87,7 +87,7 @@ export default function PrintableBill({ bill, isDuplicate = false }: Props) {
     <div className="bill-receipt">
 
       {/* Header */}
-      <p className="rct-name">ARIHANT HOTEL</p>
+      <p className="rct-name">HOTEL ARIHANT</p>
       <p className="rct-tagline">PURE VEG FAMILY RESTAURANT</p>
       <p className="rct-addr">Railway Station Road, Opp. BPCL Pump</p>
       <p className="rct-addr">Raibag, Karnataka &#8211; 591317</p>
