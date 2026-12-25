@@ -30,6 +30,25 @@ function txt(s: string): Buffer {
  * Convert the plain-text receipt produced by receiptFormatter.ts into a
  * raw ESC/POS byte buffer suitable for the Shreyans SRS89C-U (80mm, 42 cols).
  */
+// Lines the receiptFormatter explicitly centers by padding with spaces.
+// We detect them by exact match rather than fragile heuristics.
+const BOLD_CENTER_LINES = new Set([
+  'ARIHANTA HOTEL',
+  'KITCHEN ORDER TICKET',
+  'TAX INVOICE',
+  '*** KITCHEN COPY ***',
+  '*** NEW ORDER ***',
+  '*** ADDITIONAL ORDER ***',
+  '** DUPLICATE COPY **',
+  'CUSTOMER BILL',
+  'PURE VEG FAMILY RESTAURANT',
+]);
+
+// Lines that should be centered but not bold
+const CENTER_LINES = new Set([
+  'THANK YOU FOR VISITING!',
+]);
+
 function buildEscpos(content: string): Buffer {
   const parts: Buffer[] = [CMD_INIT];
 
@@ -37,22 +56,36 @@ function buildEscpos(content: string): Buffer {
     const line = raw.replace(/\r$/, '');
     const trimmed = line.trim();
 
-    // Bold + centered headings
-    if (
-      trimmed === 'ARIHANT RESTO' ||
-      trimmed === 'KITCHEN ORDER TICKET' ||
-      trimmed === 'TAX INVOICE' ||
-      trimmed === 'KITCHEN COPY' ||
-      trimmed.includes('NEW ORDER') ||
-      trimmed.includes('ADDITIONAL ORDER') ||
-      trimmed.includes('DUPLICATE COPY')
-    ) {
+    if (!trimmed) {
+      // Blank line — emit a single LF, do not center
+      parts.push(Buffer.from([0x0a]));
+      continue;
+    }
+
+    if (BOLD_CENTER_LINES.has(trimmed)) {
       parts.push(CMD_ALIGN_CTR, CMD_BOLD_ON, txt(trimmed), CMD_BOLD_OFF, CMD_ALIGN_LEFT);
       continue;
     }
 
-    // Center-aligned lines (receiptFormatter pads with leading spaces)
-    if (line.startsWith('  ') && trimmed.length > 0 && !trimmed.includes(':')) {
+    if (CENTER_LINES.has(trimmed)) {
+      parts.push(CMD_ALIGN_CTR, txt(trimmed), CMD_ALIGN_LEFT);
+      continue;
+    }
+
+    // Centered address/phone lines: receiptFormatter pads them with leading
+    // spaces AND they do not contain a colon (colons appear in key:value rows).
+    // Guard: must have at least 2 leading spaces AND no colon AND not start
+    // with the item-indent pattern '  <letter>' used in KOT item rows.
+    // KOT item rows always have a right-aligned qty so they contain spaces
+    // between name and number — we skip those by checking for digit at end.
+    const isAddressLine =
+      line.startsWith('  ') &&
+      !trimmed.includes(':') &&
+      !/\d$/.test(trimmed) &&
+      !trimmed.startsWith('*') &&
+      !trimmed.startsWith('-');
+
+    if (isAddressLine) {
       parts.push(CMD_ALIGN_CTR, txt(trimmed), CMD_ALIGN_LEFT);
       continue;
     }

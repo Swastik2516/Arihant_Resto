@@ -18,6 +18,13 @@ router.get('/jobs', requireServiceOrAuth, asyncHandler(async (_req: AuthRequest,
   ok(res, jobs);
 }));
 
+// ── GET /api/print/jobs/:id  (polled by frontend for live status updates) ────
+router.get('/jobs/:id', requireAuth, asyncHandler(async (req: AuthRequest, res: Response) => {
+  const job = await PrintJob.findById(req.params.id).select('status errorMessage type referenceNumber');
+  if (!job) throw new AppError('Print job not found', 404);
+  ok(res, job);
+}));
+
 router.use(requireAuth);
 
 // ── POST /api/print/kot/:kotId ────────────────────────────────────────────────

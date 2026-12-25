@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
 import { type BillData } from '@/components/printing/PrintableBill';
-import { useThermalPrint } from '@/hooks/useThermalPrint';
+import { usePrintStatus } from '@/hooks/usePrintStatus';
 
 interface Payment {
   _id: string;
@@ -26,7 +26,14 @@ export default function BillingPage() {
   const [confirmReference, setConfirmReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const { printBill, portal } = useThermalPrint();
+  const { statusLabel, errorMessage: printError, trackJob } = usePrintStatus();
+
+  const printStatusMsg =
+    statusLabel === 'queued'   ? 'Print job queued…' :
+    statusLabel === 'printing' ? 'Printing…' :
+    statusLabel === 'printed'  ? 'Printed ✓' :
+    statusLabel === 'failed'   ? `Printing failed – ${printError ?? 'check printer'}` :
+    null;
 
   async function loadBills() {
     try {
@@ -116,13 +123,9 @@ export default function BillingPage() {
     setBusy(true);
     setMessage('');
     try {
-      // Increment reprintCount on backend, get latest bill data
-      const updated = await apiPost<BillData>(`/api/bills/${bill._id}/reprint`, {});
-      const fullBill = updated.items?.length
-        ? updated
-        : await apiGet<BillData>(`/api/bills/${bill._id}`);
-      setMessage(`Reprinting ${fullBill.invoiceNumber}…`);
-      printBill(fullBill, true);
+      const result = await apiPost<{ printJobId?: string }>(`/api/bills/${bill._id}/reprint`, {});
+      setMessage(`Reprint queued for ${bill.invoiceNumber}.`);
+      if (result.printJobId) trackJob(result.printJobId);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Reprint failed');
     } finally {
@@ -135,8 +138,6 @@ export default function BillingPage() {
 
   return (
     <>
-      {portal}
-
       <div className="space-y-5">
         <div>
           <h2 className="text-xl font-bold text-brand-ink">Billing</h2>
@@ -146,6 +147,18 @@ export default function BillingPage() {
         {message && (
           <p role="status" className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-brand-ink">
             {message}
+          </p>
+        )}
+
+        {printStatusMsg && (
+          <p role="status" className={`rounded-lg border px-4 py-3 text-sm ${
+            statusLabel === 'failed'
+              ? 'border-red-200 bg-red-50 text-red-700'
+              : statusLabel === 'printed'
+              ? 'border-green-200 bg-green-50 text-green-700'
+              : 'border-blue-200 bg-blue-50 text-blue-700'
+          }`}>
+            {printStatusMsg}
           </p>
         )}
 

@@ -42,9 +42,17 @@ app.use(sanitizeRequest);
 // This is a lightweight double-submit pattern — browsers cannot set custom
 // headers on cross-origin requests without a preflight, so its presence
 // proves the request originated from our frontend JS.
+// Requests carrying a valid X-Service-Token (print service) are exempt.
 app.use((req: Request, res: Response, next: NextFunction): void => {
   const mutating = ['POST', 'PUT', 'PATCH', 'DELETE'];
   if (isProd && mutating.includes(req.method)) {
+    const serviceToken = process.env.PRINT_SERVICE_TOKEN;
+    const providedToken = req.headers['x-service-token'];
+    // Allow print service requests through without X-Requested-With
+    if (serviceToken && providedToken && providedToken === serviceToken) {
+      next();
+      return;
+    }
     if (!req.headers['x-requested-with']) {
       res.status(403).json({ error: 'Forbidden' });
       return;

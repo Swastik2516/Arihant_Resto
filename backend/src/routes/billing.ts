@@ -117,9 +117,10 @@ router.post('/bills', asyncHandler(async (req: AuthRequest, res: Response) => {
   session.endSession();
   // Queue print job AFTER transaction commits — only when using the local print service.
   // In browser mode (PRINT_MODE=browser) the frontend handles printing via window.print().
+  let printJobId: string | undefined;
   if (isNewBill && bill && printSettings && process.env.PRINT_MODE !== 'browser') {
     try {
-      await PrintJob.create({
+      const pj = await PrintJob.create({
         type: 'BILL',
         referenceId: String(bill._id),
         referenceNumber: bill.invoiceNumber,
@@ -129,9 +130,10 @@ router.post('/bills', asyncHandler(async (req: AuthRequest, res: Response) => {
         status: 'QUEUED',
         createdBy: req.manager!.id,
       });
+      printJobId = String(pj._id);
     } catch { /* print job failure must not block bill response */ }
   }
-  ok(res, bill, 201);
+  ok(res, { ...bill!.toObject(), printJobId }, 201);
 }));
 
 router.post('/bills/:id/payments', asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -259,10 +261,11 @@ router.post('/bills/:id/reprint', asyncHandler(async (req: AuthRequest, res: Res
   const bill = await Bill.findByIdAndUpdate(req.params.id, { $inc: { reprintCount: 1 } }, { returnDocument: 'after' });
   if (!bill) throw new AppError('Bill not found', 404);
   // Queue a duplicate-copy print job only when using the local print service
+  let printJobId: string | undefined;
   if (process.env.PRINT_MODE !== 'browser') {
     try {
       const settings = await getOrCreateSettings();
-      await PrintJob.create({
+      const pj = await PrintJob.create({
         type: 'BILL',
         referenceId: String(bill._id),
         referenceNumber: bill.invoiceNumber,
@@ -272,9 +275,10 @@ router.post('/bills/:id/reprint', asyncHandler(async (req: AuthRequest, res: Res
         status: 'QUEUED',
         createdBy: req.manager!.id,
       });
+      printJobId = String(pj._id);
     } catch { /* non-fatal */ }
   }
-  ok(res, bill);
+  ok(res, { ...bill.toObject(), printJobId });
 }));
 
 export default router;

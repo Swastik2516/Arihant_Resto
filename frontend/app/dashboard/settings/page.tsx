@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { apiGet, apiPut, apiPost } from '@/lib/api';
 import {
-  Save, LockKeyhole, Trash2, Eye, EyeOff, Loader2,
-  Store, Globe, CreditCard, UserRound,
+  Loader2, Store, Globe, CreditCard, UserRound,
+  LockKeyhole, Save, Trash2, Eye, EyeOff,
 } from 'lucide-react';
+import { apiGet, apiPut, apiPost } from '@/lib/api';
+import PrinterSetup from '@/components/printing/PrinterSetup';
+
 
 interface Settings {
   restaurantName: string; tagline: string; address: string;
@@ -297,6 +299,9 @@ export default function SettingsPage() {
           )}
         </div>
       </section>
+
+      {/* Printer Setup */}
+      <PrinterSetup />
 
       <button onClick={saveSettings} disabled={saving}
         className="flex items-center gap-2 rounded-xl bg-[#C49A45] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#a07a2e] disabled:opacity-70 transition-colors">

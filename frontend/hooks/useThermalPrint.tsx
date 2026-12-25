@@ -3,38 +3,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import PrintableBill, { type BillData } from '@/components/printing/PrintableBill';
-import PrintableKOT, { type KotData } from '@/components/printing/PrintableKOT';
+import PrintableKOT,  { type KotData }  from '@/components/printing/PrintableKOT';
+import { buildBillEscPos, buildKotEscPos } from '@/lib/escpos';
+import { useQzTray } from '@/hooks/useQzTray';
+
+export type PrintMode = 'escpos' | 'browser';
 
 type PrintJob =
   | { type: 'bill'; bill: BillData; isDuplicate: boolean }
-  | { type: 'kot'; kot: KotData; isAdditional: boolean };
+  | { type: 'kot';  kot: KotData;  isAdditional: boolean };
 
-/*
- * Physical paper width: 80mm roll.
- * CSS pixels per mm at the browser's reference pixel density (96 dpi).
- * We use scrollHeight (CSS layout pixels) which is NOT scaled by browser
- * zoom — getBoundingClientRect() IS scaled by zoom and would produce an
- * inflated mm value at 125 % / 150 % zoom, causing excess blank paper.
- */
-const CSS_PX_PER_MM = 96 / 25.4; // ~3.7795 px/mm
-
-/*
- * Extra paper advanced after the last printed line so the cutter clears
- * the text. 4 mm is the minimum safe value for most 80 mm thermal cutters.
- * Do NOT add a separate spacer element in the receipt — this is the only
- * bottom feed.
- */
+// ── Browser-print constants ──────────────────────────────────────────────────
+const CSS_PX_PER_MM  = 96 / 25.4;
 const CUTTER_FEED_MM = 4;
-
-// Monotonically increasing counter — used to detect stale afterprint events.
 let globalJobSeq = 0;
 
 function injectPageRule(heightMm: number): void {
-  const existing = document.getElementById('thermal-page-rule');
-  existing?.parentNode?.removeChild(existing);
+  document.getElementById('thermal-page-rule')?.remove();
   const style = document.createElement('style');
   style.id = 'thermal-page-rule';
-  // Exact measured height + cutter feed. 80 mm width matches the roll.
   style.textContent = `@page { size: 80mm ${(heightMm + CUTTER_FEED_MM).toFixed(1)}mm; margin: 0; }`;
   document.head.appendChild(style);
 }
@@ -43,46 +30,36 @@ function removePageRule(): void {
   document.getElementById('thermal-page-rule')?.remove();
 }
 
+// ── Hook ─────────────────────────────────────────────────────────────────────
+export interface ThermalPrintResult {
+  ok: boolean;
+  mode: PrintMode;
+  error?: string;
+}
+
 export function useThermalPrint() {
-  const [job, setJob] = useState<PrintJob | null>(null);
+  const { printMode, sendEscPos, selectedPrinter, status } = useQzTray();
+
+  const [lastResult, setLastResult] = useState<ThermalPrintResult | null>(null);
+
+  // ── Browser-print state (portal) ───────────────────────────────────────────
+  const [job, setJob]                     = useState<PrintJob | null>(null);
   const [portalMounted, setPortalMounted] = useState(false);
   const portalRootRef = useRef<HTMLDivElement | null>(null);
   const receiptRef    = useRef<HTMLDivElement | null>(null);
-  /*
-   * printingRef guards against re-entering the measure→print path while a
-   * job is in flight. It is reset to false BEFORE setJob(null) so that a
-   * new job queued immediately after window.print() returns is never
-   * silently dropped by a stale true value.
-   */
   const printingRef   = useRef(false);
-  /*
-   * jobSeqRef holds the sequence number of the job currently being printed.
-   * The afterprint listener captures this value in its closure; if a newer
-   * job has already started by the time afterprint fires, the stale listener
-   * is a no-op and does not clean up the newer job.
-   */
   const jobSeqRef     = useRef(0);
 
-  // ── Portal lifecycle ────────────────────────────────────────────────────
+  // ── Portal lifecycle (browser mode only) ───────────────────────────────────
   useEffect(() => {
     if (!job) {
-      // Cleanup: remove the portal root that was appended for the last job.
-      if (portalRootRef.current) {
-        portalRootRef.current.remove();
-        portalRootRef.current = null;
-      }
+      portalRootRef.current?.remove();
+      portalRootRef.current = null;
       removePageRule();
       printingRef.current = false;
       setPortalMounted(false);
       return;
     }
-
-    /*
-     * Append a fresh div directly under <body>, completely outside the
-     * dashboard shell. The CSS rule
-     *   body > *:not(#thermal-print-root) { display:none }
-     * hides everything else during printing without touching the React tree.
-     */
     const root = document.createElement('div');
     root.id = 'thermal-print-root';
     document.body.appendChild(root);
@@ -90,94 +67,36 @@ export function useThermalPrint() {
     setPortalMounted(true);
   }, [job]);
 
-  // ── Measure → print ─────────────────────────────────────────────────────
+  // ── Browser measure → print ─────────────────────────────────────────────────
   useEffect(() => {
     if (!portalMounted || !job || printingRef.current) return;
 
-    // Capture the sequence number for this specific job.
     globalJobSeq += 1;
     const thisSeq = globalJobSeq;
     jobSeqRef.current = thisSeq;
 
-    let rAF1: number;
-    let rAF2: number;
+    let rAF1: number, rAF2: number;
 
-    /*
-     * Wait for all fonts referenced in the document to finish loading before
-     * measuring. Courier New and Arial are system fonts and load instantly on
-     * Windows, but document.fonts.ready also covers any web fonts that may be
-     * present and ensures the browser has applied final font metrics before
-     * we call scrollHeight.
-     *
-     * After fonts are ready, two requestAnimationFrame calls are used:
-     *   rAF1 — lets React flush any pending portal renders into the DOM.
-     *   rAF2 — lets the browser complete layout so scrollHeight is final.
-     */
     const fontsReady = document.fonts?.ready ?? Promise.resolve();
-
     fontsReady
-      .catch(() => { /* font loading errors are non-fatal; proceed anyway */ })
+      .catch(() => {})
       .finally(() => {
         rAF1 = requestAnimationFrame(() => {
           rAF2 = requestAnimationFrame(() => {
-            // Guard: another job may have started while fonts were loading.
             if (!receiptRef.current || printingRef.current) return;
             if (jobSeqRef.current !== thisSeq) return;
 
             printingRef.current = true;
-
-            /*
-             * scrollHeight is in CSS layout pixels and is NOT multiplied by
-             * devicePixelRatio / browser zoom. getBoundingClientRect().height
-             * IS affected by zoom (returns logical px × zoom factor), which
-             * would make the @page height too large at 125 %/150 % zoom.
-             *
-             * scrollHeight on a block element equals its content height
-             * including padding but excluding margin — exactly what we need.
-             */
-            const heightPx = receiptRef.current.scrollHeight;
-            const heightMm = heightPx / CSS_PX_PER_MM;
-
+            const heightMm = receiptRef.current.scrollHeight / CSS_PX_PER_MM;
             injectPageRule(heightMm);
 
-            /*
-             * Register afterprint BEFORE calling window.print().
-             * { once: true } ensures the listener fires at most once per job.
-             * The thisSeq closure guard prevents a stale afterprint event
-             * (e.g. from a cancelled print dialog) from cleaning up a newer
-             * job that has already started.
-             *
-             * afterprint fires in Chrome and Edge (Chromium) after the print
-             * dialog closes, whether the user confirms or cancels. It is the
-             * correct place to tear down the portal because the browser has
-             * finished using the DOM for rendering by that point.
-             */
             const cleanup = () => {
-              if (jobSeqRef.current !== thisSeq) return; // stale event
+              if (jobSeqRef.current !== thisSeq) return;
               printingRef.current = false;
               setJob(null);
             };
-
             window.addEventListener('afterprint', cleanup, { once: true });
-
             window.print();
-
-            /*
-             * window.print() is synchronous in Chrome and Edge — the call
-             * blocks until the print dialog closes. By the time we reach
-             * here the afterprint event has already fired (Chrome/Edge) or
-             * will fire asynchronously (some PDF drivers).
-             *
-             * We do NOT call setJob(null) here directly. The afterprint
-             * listener owns cleanup. This prevents a race where setJob(null)
-             * runs before afterprint, which would remove the portal root
-             * while the browser's print renderer may still be reading it.
-             *
-             * Safety net: if afterprint never fires (e.g. a driver that does
-             * not implement it), we reset printingRef so the next job is not
-             * permanently blocked. The portal root will be cleaned up when
-             * the next job starts (it is replaced with a fresh div).
-             */
             printingRef.current = false;
           });
         });
@@ -189,14 +108,65 @@ export function useThermalPrint() {
     };
   }, [portalMounted, job]);
 
-  const printBill = useCallback((bill: BillData, isDuplicate = false) => {
+  // ── ESC/POS print path ─────────────────────────────────────────────────────
+  const escPosPrint = useCallback(async (base64: string): Promise<ThermalPrintResult> => {
+    if (!selectedPrinter) {
+      return {
+        ok: false, mode: 'escpos',
+        error: 'No printer selected. Go to Settings → Printer Setup to choose a printer.',
+      };
+    }
+    if (status !== 'connected') {
+      return {
+        ok: false, mode: 'escpos',
+        error: 'QZ Tray is not connected. Open Settings → Printer Setup and click Connect.',
+      };
+    }
+    try {
+      await sendEscPos(base64);
+      return { ok: true, mode: 'escpos' };
+    } catch (e) {
+      return {
+        ok: false, mode: 'escpos',
+        error: e instanceof Error ? e.message : 'ESC/POS print failed',
+      };
+    }
+  }, [selectedPrinter, status, sendEscPos]);
+
+  // ── Public API ─────────────────────────────────────────────────────────────
+  const printBill = useCallback(async (bill: BillData, isDuplicate = false): Promise<ThermalPrintResult> => {
+    if (printMode === 'escpos') {
+      const base64 = buildBillEscPos(bill, isDuplicate);
+      const result = await escPosPrint(base64);
+      setLastResult(result);
+      if (!result.ok) {
+        console.warn('[ThermalPrint] ESC/POS failed, falling back to browser print:', result.error);
+        setJob({ type: 'bill', bill, isDuplicate });
+        return { ...result, mode: 'browser' };
+      }
+      return result;
+    }
     setJob({ type: 'bill', bill, isDuplicate });
-  }, []);
+    return { ok: true, mode: 'browser' };
+  }, [printMode, escPosPrint]);
 
-  const printKot = useCallback((kot: KotData, isAdditional = false) => {
+  const printKot = useCallback(async (kot: KotData, isAdditional = false): Promise<ThermalPrintResult> => {
+    if (printMode === 'escpos') {
+      const base64 = buildKotEscPos({ ...kot, isAdditional });
+      const result = await escPosPrint(base64);
+      setLastResult(result);
+      if (!result.ok) {
+        console.warn('[ThermalPrint] ESC/POS failed, falling back to browser print:', result.error);
+        setJob({ type: 'kot', kot, isAdditional });
+        return { ...result, mode: 'browser' };
+      }
+      return result;
+    }
     setJob({ type: 'kot', kot, isAdditional });
-  }, []);
+    return { ok: true, mode: 'browser' };
+  }, [printMode, escPosPrint]);
 
+  // ── Portal (browser mode) ──────────────────────────────────────────────────
   const portal =
     portalMounted && portalRootRef.current && job
       ? createPortal(
@@ -211,5 +181,5 @@ export function useThermalPrint() {
         )
       : null;
 
-  return { printBill, printKot, portal };
+  return { printBill, printKot, portal, lastResult };
 }

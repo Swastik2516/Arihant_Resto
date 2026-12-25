@@ -14,7 +14,12 @@ function center(text: string): string {
 
 function cols(left: string, right: string): string {
   const space = Math.max(1, WIDTH - left.length - right.length);
-  return left + ' '.repeat(space) + right;
+  // If combined length still exceeds WIDTH, truncate left to fit
+  if (left.length + 1 + right.length > WIDTH) {
+    const maxLeft = WIDTH - right.length - 1;
+    left = left.slice(0, maxLeft);
+  }
+  return left + ' '.repeat(Math.max(1, WIDTH - left.length - right.length)) + right;
 }
 
 function wrap(text: string, maxLen = WIDTH): string[] {
@@ -37,6 +42,16 @@ function money(paise: number): string {
   return `Rs.${(paise / 100).toFixed(2)}`;
 }
 
+function orderTypeLabel(t: string): string {
+  switch (t) {
+    case 'DINE_IN':  return 'Dine In';
+    case 'PARCEL':   return 'Parcel';
+    case 'PARTY':    return 'Party';
+    case 'DELIVERY': return 'Delivery';
+    default:         return t.replace(/_/g, ' ');
+  }
+}
+
 function istNow(): string {
   return new Date().toLocaleString('en-IN', {
     timeZone: 'Asia/Kolkata',
@@ -46,19 +61,26 @@ function istNow(): string {
 }
 
 export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false): string {
+  const now = istNow();
+  const [datePart, timePart] = now.split(', ');
+  const tableLabel = kot.tableNumber
+    ? `T${String(kot.tableNumber).padStart(2, '0')}`
+    : kot.orderType === 'PARTY' ? 'Party' : 'Parcel';
+
   const lines: string[] = [
-    center('ARIHANT RESTO'),
+    center('ARIHANTA HOTEL'),
     center('KITCHEN ORDER TICKET'),
-    line('='),
-    cols('KOT#:', kot.kotNumber),
-    cols('Order#:', kot.orderNumber),
-    cols('Table:', kot.tableNumber ? `T${String(kot.tableNumber).padStart(2, '0')}` : 'Parcel'),
-    cols('Type:', kot.orderType.replace('_', ' ')),
-    cols('Time:', istNow()),
-    line('='),
+    line('-'),
+    cols('KOT Number:', kot.kotNumber),
+    cols('Order Number:', kot.orderNumber),
+    cols('Date:', datePart ?? now),
+    cols('Time:', timePart ?? ''),
+    cols('Order Type:', orderTypeLabel(kot.orderType)),
+    cols('Table Number:', tableLabel),
+    line('-'),
     center(isAdditional ? '*** ADDITIONAL ORDER ***' : '*** NEW ORDER ***'),
     line('-'),
-    'ITEMS:',
+    cols('ITEM', 'QTY'),
     line('-'),
   ];
 
@@ -69,7 +91,7 @@ export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false): stri
       ? `${item.name} (${item.variant})`
       : item.name;
     const nameLines = wrap(label, WIDTH - 6);
-    lines.push(cols(`  ${nameLines[0]}`, `x${item.quantity}`));
+    lines.push(cols(`  ${nameLines[0]}`, String(item.quantity)));
     for (let i = 1; i < nameLines.length; i++) lines.push(`  ${nameLines[i]}`);
     if (item.instructions) {
       wrap(`  ** ${item.instructions}`, WIDTH).forEach(l => lines.push(l));
@@ -78,8 +100,8 @@ export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false): stri
 
   lines.push(line('-'));
   lines.push(cols('Total Qty:', String(totalQty)));
-  lines.push(line('='));
-  lines.push(center('KITCHEN COPY'));
+  lines.push(line('-'));
+  lines.push(center('*** KITCHEN COPY ***'));
   lines.push('');
   lines.push('');
 
@@ -91,9 +113,15 @@ export function formatBillReceipt(
   settings: IRestaurantSettings,
   isDuplicate = false
 ): string {
+  const now = istNow();
+  const [datePart, timePart] = now.split(', ');
+  const tableLabel = bill.tableNumber
+    ? `T${String(bill.tableNumber).padStart(2, '0')}`
+    : orderTypeLabel(bill.orderType);
+
   const lines: string[] = [
-    center(settings.restaurantName || 'ARIHANT RESTO'),
-    center(settings.tagline || 'Pure Veg Family Restaurant'),
+    center(settings.restaurantName || 'ARIHANTA HOTEL'),
+    center(settings.tagline || 'PURE VEG FAMILY RESTAURANT'),
   ];
 
   if (settings.address) wrap(settings.address, WIDTH).forEach(l => lines.push(center(l)));
@@ -102,48 +130,59 @@ export function formatBillReceipt(
     lines.push(center(`GSTIN: ${settings.gstin}`));
   }
 
-  lines.push(line('='));
-  if (isDuplicate) lines.push(center('** DUPLICATE COPY **'));
-  lines.push(center('TAX INVOICE'));
-  lines.push(line('='));
-  lines.push(cols('Bill#:', bill.invoiceNumber));
-  lines.push(cols('Date:', istNow()));
-  if (bill.tableNumber) lines.push(cols('Table:', `T${String(bill.tableNumber).padStart(2, '0')}`));
-  lines.push(cols('Type:', bill.orderType.replace('_', ' ')));
   lines.push(line('-'));
-  lines.push(cols('Item', 'Qty  Rate    Amt'));
+  if (isDuplicate) lines.push(center('** DUPLICATE COPY **'));
+  lines.push(cols('Bill No:', bill.invoiceNumber));
+  lines.push(cols('Date:', datePart ?? now));
+  lines.push(cols('Time:', timePart ?? ''));
+  lines.push(cols('Order Type:', orderTypeLabel(bill.orderType)));
+  if (bill.tableNumber) lines.push(cols('Table No:', `T${String(bill.tableNumber).padStart(2, '0')}`));
+  lines.push(line('-'));
+
+  // Items header: ITEM col + QTY + PRICE
+  const priceW = 16;
+  const nameW = WIDTH - 6 - priceW;
+  lines.push(cols('ITEM'.padEnd(nameW) + '  QTY', 'PRICE'));
   lines.push(line('-'));
 
   for (const item of bill.items) {
-    const nameLines = wrap(item.name, WIDTH - 20);
-    const rate = (item.unitPricePaise / 100).toFixed(2);
-    const amt  = (item.totalPaise / 100).toFixed(2);
-    lines.push(cols(nameLines[0], `${item.quantity}  ${rate}  ${amt}`));
+    const label = item.variant && item.variant !== 'FULL'
+      ? `${item.name} (${item.variant})`
+      : item.name;
+    const nameLines = wrap(label, nameW);
+    const amt = money(item.totalPaise);
+    lines.push(cols(`${nameLines[0].padEnd(nameW)}  ${String(item.quantity).padStart(3)}`, amt));
     for (let i = 1; i < nameLines.length; i++) lines.push(`  ${nameLines[i]}`);
   }
 
   lines.push(line('-'));
   lines.push(cols('Subtotal:', money(bill.subtotalPaise)));
   if (bill.discountPaise > 0)      lines.push(cols('Discount:', `-${money(bill.discountPaise)}`));
-  if (bill.parcelChargePaise > 0)  lines.push(cols('Parcel charge:', money(bill.parcelChargePaise)));
+  if (bill.parcelChargePaise > 0)  lines.push(cols('Delivery Charges:', money(bill.parcelChargePaise)));
 
   if (bill.cgstPaise > 0) {
     const r = bill.gstRatePercent / 2;
-    lines.push(cols(`CGST @${r}%:`, money(bill.cgstPaise)));
-    lines.push(cols(`SGST @${r}%:`, money(bill.sgstPaise)));
+    lines.push(cols(`GST CGST @${r}%:`, money(bill.cgstPaise)));
+    lines.push(cols(`GST SGST @${r}%:`, money(bill.sgstPaise)));
   } else if (bill.igstPaise > 0) {
-    lines.push(cols(`IGST @${bill.gstRatePercent}%:`, money(bill.igstPaise)));
+    lines.push(cols(`GST IGST @${bill.gstRatePercent}%:`, money(bill.igstPaise)));
   }
 
   if (bill.roundOffPaise !== 0) lines.push(cols('Round off:', money(bill.roundOffPaise)));
 
-  lines.push(line('='));
-  lines.push(cols('GRAND TOTAL:', money(bill.grandTotalPaise)));
-  lines.push(line('='));
-  lines.push(cols('Payment:', bill.paymentMethod));
-  lines.push(cols('Status:', bill.paymentStatus));
   lines.push(line('-'));
-  lines.push(center(settings.invoiceFooter || 'Thank You! Visit Again.'));
+  lines.push(cols('Grand Total:', money(bill.grandTotalPaise)));
+  lines.push(line('-'));
+
+  const showMethod = bill.paymentMethod && bill.paymentMethod.toUpperCase() !== 'PENDING';
+  if (showMethod) lines.push(cols('Payment Method:', bill.paymentMethod));
+  if (bill.paidPaise > 0) lines.push(cols('Paid Amount:', money(bill.paidPaise)));
+  if (bill.balancePaise > 0) lines.push(cols('Balance Due:', money(bill.balancePaise)));
+  lines.push(cols('Payment Status:', bill.paymentStatus));
+
+  lines.push(line('-'));
+  lines.push(center(settings.invoiceFooter || 'THANK YOU FOR VISITING!'));
+  lines.push(center(`Visit Again | Ph: ${settings.phone1 || '9986593284'}`) );
   lines.push('');
   lines.push('');
 

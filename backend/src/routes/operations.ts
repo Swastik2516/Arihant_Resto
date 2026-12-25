@@ -231,10 +231,11 @@ router.post('/orders/:id/kot', asyncHandler(async (req: AuthRequest, res: Respon
   order.status = order.status === 'PENDING' ? 'CONFIRMED' : order.status;
   await order.save();
   // Auto-create print job only when using the local print service
+  let printJobId: string | undefined;
   if (process.env.PRINT_MODE !== 'browser') {
     try {
       const settings = await getOrCreateSettings();
-      await PrintJob.create({
+      const pj = await PrintJob.create({
         type: 'KOT',
         referenceId: String(kot._id),
         referenceNumber: kot.kotNumber,
@@ -244,9 +245,10 @@ router.post('/orders/:id/kot', asyncHandler(async (req: AuthRequest, res: Respon
         status: 'QUEUED',
         createdBy: req.manager!.id,
       });
+      printJobId = String(pj._id);
     } catch { /* print job failure must not block the KOT response */ }
   }
-  ok(res, { ...kot.toObject(), printQueued: process.env.PRINT_MODE !== 'browser' }, 201);
+  ok(res, { ...kot.toObject(), printQueued: !!printJobId, printJobId }, 201);
 }));
 
 router.get('/kots', asyncHandler(async (_req: AuthRequest, res: Response) => {

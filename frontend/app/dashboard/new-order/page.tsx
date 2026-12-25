@@ -1,11 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
-import { type KotData } from '@/components/printing/PrintableKOT';
-import { type BillData } from '@/components/printing/PrintableBill';
-import { useThermalPrint } from '@/hooks/useThermalPrint';
+import { usePrintStatus } from '@/hooks/usePrintStatus';
 
 interface Category { _id: string; name: string }
 interface FoodItem {
@@ -67,8 +65,15 @@ export default function NewOrderPage() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const { statusLabel, errorMessage: printError, trackJob } = usePrintStatus();
 
-  const { printKot, printBill, portal } = useThermalPrint();
+  // Derive print status message
+  const printStatusMsg =
+    statusLabel === 'queued'   ? 'Print job queued…' :
+    statusLabel === 'printing' ? 'Printing…' :
+    statusLabel === 'printed'  ? 'Printed ✓' :
+    statusLabel === 'failed'   ? `Printing failed – ${printError ?? 'check printer'}` :
+    null;
 
   useEffect(() => {
     let active = true;
@@ -174,15 +179,13 @@ export default function NewOrderPage() {
 
       if (sendToKitchen && order) {
         // POST KOT — backend returns the saved KOT object
-        const kot = await apiPost<KotData & { printQueued?: boolean }>(`/api/orders/${order._id}/kot`, {});
+        const kot = await apiPost<{ _id: string; kotNumber: string; printQueued?: boolean; printJobId?: string }>(`/api/orders/${order._id}/kot`, {});
         // Refresh order so kotSentQty is up to date
         const refreshed = await apiGet<ExistingOrder>(`/api/orders/${order._id}`);
         setCurrentOrder(refreshed);
         setCart([]);
-        const isAdditional = refreshed.status !== 'PENDING' && refreshed.status !== 'CONFIRMED';
-        setMessage(`${kot.kotNumber} sent to kitchen · Opening print dialog…`);
-        // Trigger browser print
-        printKot(kot, isAdditional);
+        setMessage(`${kot.kotNumber} sent to kitchen.`);
+        if (kot.printJobId) trackJob(kot.printJobId);
       } else {
         setCart([]);
         setMessage(currentOrder ? `${order.orderNumber} updated.` : `${order.orderNumber} saved.`);
@@ -203,16 +206,16 @@ export default function NewOrderPage() {
     setMessage('');
     try {
       // POST bill with idempotency key — safe to call multiple times
-      const saved = await apiPost<BillData>('/api/bills', {
+      const saved = await apiPost<{ _id: string; invoiceNumber: string; items?: unknown[]; printJobId?: string }>('/api/bills', {
         orderId: currentOrder._id,
         idempotencyKey: `bill-${currentOrder._id}`,
       });
       // Ensure we have the full bill object (idempotency may return partial)
-      const bill = saved.items?.length
+      const bill = (saved.items?.length
         ? saved
-        : await apiGet<BillData>(`/api/bills/${saved._id}`);
-      setMessage(`${bill.invoiceNumber} generated · Opening print dialog…`);
-      printBill(bill, false);
+        : await apiGet<{ _id: string; invoiceNumber: string; printJobId?: string }>(`/api/bills/${saved._id}`)) as { _id: string; invoiceNumber: string; printJobId?: string };
+      setMessage(`${bill.invoiceNumber} generated.`);
+      if (saved.printJobId) trackJob(saved.printJobId);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Unable to generate bill');
     } finally {
@@ -224,8 +227,6 @@ export default function NewOrderPage() {
 
   return (
     <>
-      {portal}
-      {/* ── Page content ─────────────────────────────────────────────────── */}
       <div className="space-y-5">
         <div>
           <h2 className="text-xl font-bold text-brand-ink">
@@ -241,6 +242,18 @@ export default function NewOrderPage() {
         {message && (
           <p role="status" className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-brand-ink">
             {message}
+          </p>
+        )}
+
+        {printStatusMsg && (
+          <p role="status" className={`rounded-lg border px-4 py-3 text-sm ${
+            statusLabel === 'failed'
+              ? 'border-red-200 bg-red-50 text-red-700'
+              : statusLabel === 'printed'
+              ? 'border-green-200 bg-green-50 text-green-700'
+              : 'border-blue-200 bg-blue-50 text-blue-700'
+          }`}>
+            {printStatusMsg}
           </p>
         )}
 
