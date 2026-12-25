@@ -6,7 +6,6 @@ import { asyncHandler, AppError } from '../middleware/errorHandler';
 import { Order } from '../models/Order';
 import { Bill } from '../models/Bill';
 import { Payment } from '../models/Payment';
-import { Customer } from '../models/Customer';
 import { RestaurantTable } from '../models/RestaurantTable';
 import { KitchenOrder } from '../models/KitchenOrder';
 import { PrintJob } from '../models/PrintJob';
@@ -58,24 +57,26 @@ router.get('/bills/:id', asyncHandler(async (req: AuthRequest, res: Response) =>
 router.post('/bills', asyncHandler(async (req: AuthRequest, res: Response) => {
   const data = z.object({
     orderId: z.string(),
+    paymentMethod: z.enum(['CASH', 'UPI', 'CARD']).optional(),
     idempotencyKey: z.string().trim().min(1).optional(),
   }).parse(req.body);
   if (data.idempotencyKey) {
     const existing = await Bill.findOne({ idempotencyKey: data.idempotencyKey });
     if (existing) { ok(res, existing); return; }
   }
-  const session = await mongoose.startSession();
   let bill: InstanceType<typeof Bill> | undefined;
   let printSettings: Awaited<ReturnType<typeof getOrCreateSettings>> | undefined;
   let isNewBill = false;
-  await session.withTransaction(async () => {
-    const order = await Order.findById(data.orderId).session(session);
-    if (!order) throw new AppError('Order not found', 404);
-    if (order.status === 'CANCELLED') throw new AppError('Cancelled orders cannot be billed', 400);
-    const existing = await Bill.findOne({ orderId: order._id, status: 'FINAL' } as Record<string, unknown>).session(session);
-    if (existing) { bill = existing; return; }
+  const order = await Order.findById(data.orderId);
+  if (!order) throw new AppError('Order not found', 404);
+  if (order.status === 'CANCELLED') throw new AppError('Cancelled orders cannot be billed', 400);
+  const existingFinal = await Bill.findOne({ orderId: order._id, status: 'FINAL' } as Record<string, unknown>);
+  if (existingFinal) { bill = existingFinal; }
+  else {
     printSettings = await getOrCreateSettings();
-    const invoiceNumber = await nextInvoiceNumber(printSettings.invoicePrefix, currentFinancialYear(), session);
+    const invoiceNumber = await nextInvoiceNumber(printSettings.invoicePrefix, currentFinancialYear());
+    const paymentMethod = data.paymentMethod ?? 'PENDING';
+    const isPaid = !!data.paymentMethod;
     [bill] = await Bill.create([{
       invoiceNumber,
       financialYear: currentFinancialYear(),
@@ -104,19 +105,24 @@ router.post('/bills', asyncHandler(async (req: AuthRequest, res: Response) => {
       isInterState: false,
       roundOffPaise: order.roundOffPaise,
       grandTotalPaise: order.grandTotalPaise,
-      balancePaise: order.grandTotalPaise,
-      paymentMethod: 'PENDING',
-      paymentStatus: 'UNPAID',
+      paidPaise: isPaid ? order.grandTotalPaise : 0,
+      balancePaise: isPaid ? 0 : order.grandTotalPaise,
+      paymentMethod,
+      paymentStatus: isPaid ? 'PAID' : 'UNPAID',
       status: 'FINAL',
       idempotencyKey: data.idempotencyKey,
       finalizedAt: new Date(),
       createdBy: req.manager!.id,
-    }], { session });
+    }]);
     isNewBill = true;
-  });
-  session.endSession();
+    await Order.findByIdAndUpdate(order._id, { status: 'COMPLETED', paymentStatus: isPaid ? 'PAID' : 'UNPAID' });
+    if (order.tableId) {
+      await RestaurantTable.findByIdAndUpdate(order.tableId, {
+        status: 'AVAILABLE', $unset: { activeOrderId: 1, occupiedSince: 1 },
+      });
+    }
+  }
   // Queue print job AFTER transaction commits — only when using the local print service.
-  // In browser mode (PRINT_MODE=browser) the frontend handles printing via window.print().
   let printJobId: string | undefined;
   if (isNewBill && bill && printSettings && process.env.PRINT_MODE !== 'browser') {
     try {
@@ -148,98 +154,87 @@ router.post('/bills/:id/payments', asyncHandler(async (req: AuthRequest, res: Re
     const existing = await Payment.findOne({ idempotencyKey: data.idempotencyKey });
     if (existing) { ok(res, existing); return; }
   }
-  const session = await mongoose.startSession();
   let payment;
-  await session.withTransaction(async () => {
-    const bill = await Bill.findById(req.params.id).session(session);
-    if (!bill || bill.status !== 'FINAL') throw new AppError('Final bill not found', 404);
-    if (data.amountPaise > bill.balancePaise) throw new AppError('Payment would exceed bill balance', 400);
-    if (data.method === 'CASH' && data.receivedPaise != null && data.receivedPaise < data.amountPaise) {
-      throw new AppError('Cash received is less than payment amount', 400);
-    }
-    [payment] = await Payment.create([{
-      billId: bill._id,
-      invoiceNumber: bill.invoiceNumber,
-      method: data.method,
-      amountPaise: data.amountPaise,
-      receivedPaise: data.method === 'CASH' ? data.receivedPaise : undefined,
-      changePaise: data.method === 'CASH' && data.receivedPaise != null ? data.receivedPaise - data.amountPaise : 0,
-      transactionRef: data.transactionRef,
-      status: data.method === 'UPI' ? 'PENDING' : 'CONFIRMED',
-      recordedBy: req.manager!.id,
-      idempotencyKey: data.idempotencyKey,
-    }], { session });
-    if (data.method !== 'UPI') {
-      bill.paidPaise += data.amountPaise;
-      bill.balancePaise = bill.grandTotalPaise - bill.paidPaise;
-      bill.paymentStatus = bill.balancePaise === 0 ? 'PAID' : 'PARTIAL';
-      bill.paymentMethod = bill.paidPaise >= bill.grandTotalPaise ? data.method : 'MIXED';
-      await bill.save({ session });
-      if (bill.paymentStatus === 'PAID') {
-        // Free the table
-        if (bill.tableNumber) {
-          await RestaurantTable.findOneAndUpdate({ tableNumber: bill.tableNumber }, {
-            status: 'AVAILABLE', $unset: { activeOrderId: 1, occupiedSince: 1 },
-          }, { session });
-        }
-        // Delete transient operational records — Bill is the permanent revenue record
-        await KitchenOrder.deleteMany({ orderId: bill.orderId }, { session });
-        await Payment.deleteMany({ billId: bill._id }, { session });
-        await Order.findByIdAndDelete(bill.orderId, { session });
-      } else {
-        await Order.findByIdAndUpdate(bill.orderId, {
-          paymentStatus: bill.paymentStatus, status: 'SERVED',
-        }, { session });
+  const bill = await Bill.findById(req.params.id);
+  if (!bill || bill.status !== 'FINAL') throw new AppError('Final bill not found', 404);
+  if (data.amountPaise > bill.balancePaise) throw new AppError('Payment would exceed bill balance', 400);
+  if (data.method === 'CASH' && data.receivedPaise != null && data.receivedPaise < data.amountPaise) {
+    throw new AppError('Cash received is less than payment amount', 400);
+  }
+  [payment] = await Payment.create([{
+    billId: bill._id,
+    invoiceNumber: bill.invoiceNumber,
+    method: data.method,
+    amountPaise: data.amountPaise,
+    receivedPaise: data.method === 'CASH' ? data.receivedPaise : undefined,
+    changePaise: data.method === 'CASH' && data.receivedPaise != null ? data.receivedPaise - data.amountPaise : 0,
+    transactionRef: data.transactionRef,
+    status: data.method === 'UPI' ? 'PENDING' : 'CONFIRMED',
+    recordedBy: req.manager!.id,
+    idempotencyKey: data.idempotencyKey,
+  }]);
+  if (data.method !== 'UPI') {
+    bill.paidPaise += data.amountPaise;
+    bill.balancePaise = bill.grandTotalPaise - bill.paidPaise;
+    bill.paymentStatus = bill.balancePaise === 0 ? 'PAID' : 'PARTIAL';
+    bill.paymentMethod = bill.paidPaise >= bill.grandTotalPaise ? data.method : 'MIXED';
+    await bill.save();
+    if (bill.paymentStatus === 'PAID') {
+      if (bill.tableNumber) {
+        await RestaurantTable.findOneAndUpdate({ tableNumber: bill.tableNumber }, {
+          status: 'AVAILABLE', $unset: { activeOrderId: 1, occupiedSince: 1 },
+        });
       }
+      await KitchenOrder.deleteMany({ orderId: bill.orderId });
+      await Payment.deleteMany({ billId: bill._id });
+      await Order.findByIdAndDelete(bill.orderId);
+    } else {
+      await Order.findByIdAndUpdate(bill.orderId, {
+        paymentStatus: bill.paymentStatus, status: 'SERVED',
+      });
     }
-  });
-  session.endSession();
+  }
   ok(res, payment, 201);
 }));
 
 router.post('/payments/:id/confirm', asyncHandler(async (req: AuthRequest, res: Response) => {
   const data = z.object({ transactionRef: z.string().trim().min(1).max(200) }).parse(req.body);
-  const session = await mongoose.startSession();
-  let payment;
-  await session.withTransaction(async () => {
-    payment = await Payment.findById(req.params.id).session(session);
-    if (!payment || payment.method !== 'UPI') throw new AppError('Pending UPI payment not found', 404);
-    if (payment.status !== 'PENDING') throw new AppError('UPI payment is no longer pending confirmation', 409);
+  const payment = await Payment.findById(req.params.id);
+  if (!payment || payment.method !== 'UPI') throw new AppError('Pending UPI payment not found', 404);
+  if (payment.status !== 'PENDING') throw new AppError('UPI payment is no longer pending confirmation', 409);
 
-    const bill = await Bill.findById(payment.billId).session(session);
-    if (!bill || bill.status !== 'FINAL') throw new AppError('Final bill not found', 404);
-    if (payment.amountPaise > bill.balancePaise) {
-      throw new AppError('Payment exceeds the remaining bill balance', 409);
+  const bill = await Bill.findById(payment.billId);
+  if (!bill || bill.status !== 'FINAL') throw new AppError('Final bill not found', 404);
+  if (payment.amountPaise > bill.balancePaise) {
+    throw new AppError('Payment exceeds the remaining bill balance', 409);
+  }
+
+  payment.status = 'CONFIRMED';
+  payment.transactionRef = data.transactionRef;
+  payment.confirmedBy = new mongoose.Types.ObjectId(req.manager!.id);
+  payment.confirmedAt = new Date();
+  await payment.save();
+
+  bill.paidPaise += payment.amountPaise;
+  bill.balancePaise = bill.grandTotalPaise - bill.paidPaise;
+  bill.paymentStatus = bill.balancePaise === 0 ? 'PAID' : 'PARTIAL';
+  bill.paymentMethod = bill.balancePaise === 0 ? 'UPI' : 'MIXED';
+  await bill.save();
+
+  if (bill.paymentStatus === 'PAID') {
+    if (bill.tableNumber) {
+      await RestaurantTable.findOneAndUpdate({ tableNumber: bill.tableNumber }, {
+        status: 'AVAILABLE', $unset: { activeOrderId: 1, occupiedSince: 1 },
+      });
     }
-
-    payment.status = 'CONFIRMED';
-    payment.transactionRef = data.transactionRef;
-    payment.confirmedBy = new mongoose.Types.ObjectId(req.manager!.id);
-    payment.confirmedAt = new Date();
-    await payment.save({ session });
-
-    bill.paidPaise += payment.amountPaise;
-    bill.balancePaise = bill.grandTotalPaise - bill.paidPaise;
-    bill.paymentStatus = bill.balancePaise === 0 ? 'PAID' : 'PARTIAL';
-    bill.paymentMethod = bill.balancePaise === 0 ? 'UPI' : 'MIXED';
-    await bill.save({ session });
-
-    if (bill.paymentStatus === 'PAID') {
-      if (bill.tableNumber) {
-        await RestaurantTable.findOneAndUpdate({ tableNumber: bill.tableNumber }, {
-          status: 'AVAILABLE', $unset: { activeOrderId: 1, occupiedSince: 1 },
-        }, { session });
-      }
-      await KitchenOrder.deleteMany({ orderId: bill.orderId }, { session });
-      await Payment.deleteMany({ billId: bill._id }, { session });
-      await Order.findByIdAndDelete(bill.orderId, { session });
-    } else {
-      await Order.findByIdAndUpdate(bill.orderId, {
-        paymentStatus: bill.paymentStatus, status: 'SERVED',
-      }, { session });
-    }
-  });
-  session.endSession();
+    await KitchenOrder.deleteMany({ orderId: bill.orderId });
+    await Payment.deleteMany({ billId: bill._id });
+    await Order.findByIdAndDelete(bill.orderId);
+  } else {
+    await Order.findByIdAndUpdate(bill.orderId, {
+      paymentStatus: bill.paymentStatus, status: 'SERVED',
+    });
+  }
   ok(res, payment);
 }));
 

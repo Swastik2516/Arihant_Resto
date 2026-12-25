@@ -82,69 +82,65 @@ router.post('/orders', asyncHandler(async (req: AuthRequest, res: Response) => {
   });
   const data = schema.parse(req.body);
 
-  const session = await mongoose.startSession();
   let createdOrder;
-  await session.withTransaction(async () => {
-    if (data.tableId) {
-      const table = await RestaurantTable.findOne({ _id: data.tableId, isActive: true }).session(session);
-      if (!table) throw new AppError('Table not found', 404);
-      if (table.status === 'OCCUPIED' && table.activeOrderId) throw new AppError('Table already has an active order', 409);
-    }
-    const ids = data.items.map(i => i.foodItemId);
-    const foods = await FoodItem.find({ _id: { $in: ids }, isActive: true, isAvailable: true }).session(session);
-    if (foods.length !== new Set(ids).size) throw new AppError('One or more food items are unavailable', 400);
-    const foodMap = new Map(foods.map(f => [String(f._id), f]));
-    const items = data.items.map(i => {
-      const food = foodMap.get(i.foodItemId)!;
-      const unitPricePaise = priceForVariant(food, i.variant);
-      return {
-        foodItemId: food._id,
-        name: food.name,
-        itemCode: food.itemCode,
-        variant: i.variant,
-        unitPricePaise,
-        quantity: i.quantity,
-        totalPaise: unitPricePaise * i.quantity,
-        instructions: i.instructions,
-        kotSent: false,
-        kotSentQty: 0,
-      };
-    });
-    const settings = await getOrCreateSettings();
-    const totals = calculateOrderFinancials({
-      items: items.map(i => ({ unitPricePaise: i.unitPricePaise, quantity: i.quantity })),
-      orderType: data.orderType,
-      discountType: data.discountType,
-      discountValue: data.discountValue,
-      settings,
-      isInterState: data.isInterState,
-    });
-    const orderNumber = await nextOrderNumber(session);
-    let tableNumber: number | undefined;
-    if (data.tableId) {
-      const table = await RestaurantTable.findById(data.tableId).session(session);
-      tableNumber = table?.tableNumber;
-    }
-    [createdOrder] = await Order.create([{
-      orderNumber,
-      orderType: data.orderType,
-      tableId: data.tableId,
-      tableNumber,
-      customerId: data.customerId,
-      customerName: data.customerName,
-      customerPhone: data.customerPhone,
-      items,
-      ...totals,
-      status: 'PENDING',
-      createdBy: req.manager!.id,
-    }], { session });
-    if (data.tableId) {
-      await RestaurantTable.findByIdAndUpdate(data.tableId, {
-        status: 'OCCUPIED', activeOrderId: createdOrder._id, occupiedSince: new Date(),
-      }, { session });
-    }
+  if (data.tableId) {
+    const table = await RestaurantTable.findOne({ _id: data.tableId, isActive: true });
+    if (!table) throw new AppError('Table not found', 404);
+    if (table.status === 'OCCUPIED' && table.activeOrderId) throw new AppError('Table already has an active order', 409);
+  }
+  const ids = data.items.map(i => i.foodItemId);
+  const foods = await FoodItem.find({ _id: { $in: ids }, isActive: true, isAvailable: true });
+  if (foods.length !== new Set(ids).size) throw new AppError('One or more food items are unavailable', 400);
+  const foodMap = new Map(foods.map(f => [String(f._id), f]));
+  const items = data.items.map(i => {
+    const food = foodMap.get(i.foodItemId)!;
+    const unitPricePaise = priceForVariant(food, i.variant);
+    return {
+      foodItemId: food._id,
+      name: food.name,
+      itemCode: food.itemCode,
+      variant: i.variant,
+      unitPricePaise,
+      quantity: i.quantity,
+      totalPaise: unitPricePaise * i.quantity,
+      instructions: i.instructions,
+      kotSent: false,
+      kotSentQty: 0,
+    };
   });
-  session.endSession();
+  const settings = await getOrCreateSettings();
+  const totals = calculateOrderFinancials({
+    items: items.map(i => ({ unitPricePaise: i.unitPricePaise, quantity: i.quantity })),
+    orderType: data.orderType,
+    discountType: data.discountType,
+    discountValue: data.discountValue,
+    settings,
+    isInterState: data.isInterState,
+  });
+  const orderNumber = await nextOrderNumber();
+  let tableNumber: number | undefined;
+  if (data.tableId) {
+    const table = await RestaurantTable.findById(data.tableId);
+    tableNumber = table?.tableNumber;
+  }
+  [createdOrder] = await Order.create([{
+    orderNumber,
+    orderType: data.orderType,
+    tableId: data.tableId,
+    tableNumber,
+    customerId: data.customerId,
+    customerName: data.customerName,
+    customerPhone: data.customerPhone,
+    items,
+    ...totals,
+    status: 'PENDING',
+    createdBy: req.manager!.id,
+  }]);
+  if (data.tableId) {
+    await RestaurantTable.findByIdAndUpdate(data.tableId, {
+      status: 'OCCUPIED', activeOrderId: createdOrder._id, occupiedSince: new Date(),
+    });
+  }
   ok(res, createdOrder, 201);
 }));
 
@@ -171,6 +167,8 @@ router.post('/orders/:id/items', asyncHandler(async (req: AuthRequest, res: Resp
     const unitPricePaise = priceForVariant(food, input.variant);
     const existing = order.items.find(i => String(i.foodItemId) === input.foodItemId && i.variant === input.variant);
     if (existing) {
+      // Only add the NEW quantity on top — do NOT reset kotSentQty so the
+      // KOT endpoint can correctly identify only the unsent delta.
       existing.quantity += input.quantity;
       existing.totalPaise = existing.unitPricePaise * existing.quantity;
     } else {
@@ -218,18 +216,31 @@ router.post('/orders/:id/kot', asyncHandler(async (req: AuthRequest, res: Respon
   const order = await Order.findById(req.params.id);
   if (!order) throw new AppError('Order not found', 404);
   const newItems = order.items.filter(i => i.kotSentQty < i.quantity);
-  if (!newItems.length) throw new AppError('No unsent kitchen items', 409);
+  if (!newItems.length) throw new AppError('No new items to send to kitchen', 409);
   const isAdditional = order.status !== 'PENDING';
   const kotNumber = await nextKotNumber();
-  const kot = await KitchenOrder.create({
+  const kotItems = newItems.map(i => ({
+    name: i.name,
+    variant: i.variant,
+    quantity: i.quantity - i.kotSentQty,  // only the unsent delta
+    instructions: i.instructions,
+  }));
+
+  // Create KOT then update order — no multi-doc transaction needed (Atlas M0 compatible).
+  let kot: InstanceType<typeof KitchenOrder>;
+  [kot] = await KitchenOrder.create([{
     kotNumber, orderId: order._id, orderNumber: order.orderNumber, tableNumber: order.tableNumber,
     orderType: order.orderType,
-    items: newItems.map(i => ({ name: i.name, variant: i.variant, quantity: i.quantity - i.kotSentQty, instructions: i.instructions })),
+    items: kotItems,
     createdBy: req.manager!.id,
-  });
-  for (const item of newItems) item.kotSentQty = item.quantity;
+  }]);
+  for (const item of newItems) {
+    item.kotSentQty = item.quantity;
+    item.kotSent = true;
+  }
   order.status = order.status === 'PENDING' ? 'CONFIRMED' : order.status;
   await order.save();
+
   // Auto-create print job only when using the local print service
   let printJobId: string | undefined;
   if (process.env.PRINT_MODE !== 'browser') {
@@ -237,18 +248,18 @@ router.post('/orders/:id/kot', asyncHandler(async (req: AuthRequest, res: Respon
       const settings = await getOrCreateSettings();
       const pj = await PrintJob.create({
         type: 'KOT',
-        referenceId: String(kot._id),
-        referenceNumber: kot.kotNumber,
+        referenceId: String(kot!._id),
+        referenceNumber: kot!.kotNumber,
         printerName: settings.printerName || '',
         copies: settings.kotCopies || 1,
-        content: formatKotReceipt(kot, isAdditional),
+        content: formatKotReceipt(kot!, isAdditional),
         status: 'QUEUED',
         createdBy: req.manager!.id,
       });
       printJobId = String(pj._id);
     } catch { /* print job failure must not block the KOT response */ }
   }
-  ok(res, { ...kot.toObject(), printQueued: !!printJobId, printJobId }, 201);
+  ok(res, { ...kot!.toObject(), isAdditional, printQueued: !!printJobId, printJobId }, 201);
 }));
 
 router.get('/kots', asyncHandler(async (_req: AuthRequest, res: Response) => {

@@ -25,6 +25,8 @@ interface OrderItem {
   unitPricePaise: number;
   quantity: number;
   totalPaise: number;
+  kotSent: boolean;
+  kotSentQty: number;
 }
 interface ExistingOrder {
   _id: string;
@@ -159,9 +161,13 @@ export default function NewOrderPage() {
       const selectedItems = cart.map(i => ({ foodItemId: i._id, variant: i.variant, quantity: i.quantity }));
 
       if (order) {
-        order = await apiPost<ExistingOrder>(`/api/orders/${order._id}/items`, {
-          items: selectedItems, discountType, discountValue: discountApiValue,
-        });
+        // Only call /items if there are new items or a discount change
+        const discountChanged = order.discountType !== discountType || order.discountValue !== discountApiValue;
+        if (selectedItems.length || discountChanged) {
+          order = await apiPost<ExistingOrder>(`/api/orders/${order._id}/items`, {
+            items: selectedItems, discountType, discountValue: discountApiValue,
+          });
+        }
       } else {
         order = await apiPost<ExistingOrder>('/api/orders', {
           orderType,
@@ -173,17 +179,30 @@ export default function NewOrderPage() {
       setCurrentOrder(order);
 
       if (sendToKitchen && order) {
-        const kotRaw = await apiPost<{
+        // Check if there are any unsent items before calling KOT
+        const hasUnsent = order.items.some(i => i.kotSentQty < i.quantity);
+        if (!hasUnsent && !cart.length) {
+          setMessage('No new items to send to kitchen.');
+          return;
+        }
+        let kotRaw: {
           _id: string; kotNumber: string; orderNumber: string;
-          tableNumber?: number; orderType: string;
+          tableNumber?: number; orderType: string; isAdditional: boolean;
           items: { name: string; variant: string; quantity: number; instructions?: string }[];
           createdAt?: string;
-        }>(`/api/orders/${order._id}/kot`, {});
+        };
+        try {
+          kotRaw = await apiPost(`/api/orders/${order._id}/kot`, {});
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : '';
+          setMessage(msg.includes('No new items') ? 'No new items to send to kitchen.' : (msg || 'Unable to send KOT'));
+          setBusy(false);
+          return;
+        }
         const refreshed = await apiGet<ExistingOrder>(`/api/orders/${order._id}`);
         setCurrentOrder(refreshed);
         setCart([]);
         setMessage(`${kotRaw.kotNumber} sent to kitchen.`);
-        // Build KotData and trigger window.print()
         const kotData: KotData = {
           kotNumber:   kotRaw.kotNumber,
           orderNumber: kotRaw.orderNumber,
@@ -192,7 +211,7 @@ export default function NewOrderPage() {
           items:       kotRaw.items,
           createdAt:   kotRaw.createdAt,
         };
-        void printKot(kotData, order.status !== 'PENDING');
+        void printKot(kotData, kotRaw.isAdditional);
       } else {
         setCart([]);
         setMessage(currentOrder ? `${order.orderNumber} updated.` : `${order.orderNumber} saved.`);
@@ -204,32 +223,60 @@ export default function NewOrderPage() {
     }
   }
 
-  async function savePrintBill() {
+  // Opens the payment modal; actual bill creation happens in confirmPaymentAndPrint
+  function openBillModal() {
     if (!currentOrder || cart.length) {
       setMessage('Save the current order and any additional items before generating the bill.');
       return;
     }
+    // Use a sentinel BillData with just the fields the modal needs
+    setPendingBill({
+      _id: '',
+      invoiceNumber: '',
+      orderNumber: currentOrder.orderNumber,
+      orderType: currentOrder.orderType,
+      tableNumber: currentOrder.tableNumber,
+      items: currentOrder.items,
+      subtotalPaise: currentOrder.subtotalPaise,
+      discountPaise: currentOrder.discountPaise,
+      parcelChargePaise: currentOrder.parcelChargePaise,
+      taxPaise: currentOrder.taxPaise,
+      cgstPaise: 0,
+      sgstPaise: 0,
+      igstPaise: 0,
+      gstRatePercent: 0,
+      roundOffPaise: 0,
+      grandTotalPaise: currentOrder.grandTotalPaise,
+      paidPaise: 0,
+      balancePaise: currentOrder.grandTotalPaise,
+      paymentMethod: 'PENDING',
+      paymentStatus: 'UNPAID',
+      status: 'FINAL',
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  async function confirmPaymentAndPrint(method: string) {
+    if (!currentOrder) return;
     setBusy(true);
     setMessage('');
+    setPendingBill(null);
     try {
       const billRaw = await apiPost<BillData>('/api/bills', {
         orderId: currentOrder._id,
+        paymentMethod: method,
         idempotencyKey: `bill-${currentOrder._id}`,
       });
-      setMessage(`${billRaw.invoiceNumber} generated. Select payment mode to print.`);
-      setPendingBill(billRaw);
+      setMessage(`${billRaw.invoiceNumber} generated.`);
+      // Table is now freed by the backend — clear local order state
+      setCurrentOrder(null);
+      setCart([]);
+      void printBill(billRaw, false, method);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Unable to generate bill');
     } finally {
       setBusy(false);
     }
-  }
-
-  function confirmPaymentAndPrint(method: string) {
-    if (!pendingBill) return;
-    void printBill(pendingBill, false, method);
-    setPendingBill(null);
-    setMessage('');
   }
 
   if (loading) return <p className="py-8 text-center text-sm text-brand-muted">Loading menu…</p>;
@@ -238,13 +285,13 @@ export default function NewOrderPage() {
     <>
       {portal}
 
-      {/* Payment mode modal — shown after bill is generated */}
+      {/* Payment mode modal */}
       {pendingBill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
             <h3 className="text-lg font-bold text-brand-ink">Select Payment Mode</h3>
             <p className="mt-1 text-sm text-brand-muted">
-              {pendingBill.invoiceNumber} · Grand Total:{' '}
+              {currentOrder?.orderNumber} · Grand Total:{' '}
               <strong>₹{(pendingBill.grandTotalPaise / 100).toFixed(2)}</strong>
             </p>
             <div className="mt-5 grid grid-cols-3 gap-3">
@@ -252,8 +299,9 @@ export default function NewOrderPage() {
                 <button
                   key={m}
                   type="button"
-                  onClick={() => confirmPaymentAndPrint(m)}
-                  className="min-h-14 rounded-xl border-2 border-brand-gold bg-brand-cream text-sm font-bold text-brand-ink hover:bg-brand-gold hover:text-white transition"
+                  disabled={busy}
+                  onClick={() => void confirmPaymentAndPrint(m)}
+                  className="min-h-14 rounded-xl border-2 border-brand-gold bg-brand-cream text-sm font-bold text-brand-ink hover:bg-brand-gold hover:text-white transition disabled:opacity-50"
                 >
                   {m}
                 </button>
@@ -261,10 +309,11 @@ export default function NewOrderPage() {
             </div>
             <button
               type="button"
-              onClick={() => { void printBill(pendingBill, false); setPendingBill(null); setMessage(''); }}
-              className="mt-4 w-full rounded-xl border border-slate-200 py-2.5 text-sm text-brand-muted hover:bg-slate-50"
+              disabled={busy}
+              onClick={() => setPendingBill(null)}
+              className="mt-4 w-full rounded-xl border border-slate-200 py-2.5 text-sm text-brand-muted hover:bg-slate-50 disabled:opacity-50"
             >
-              Skip — print without payment mode
+              Cancel
             </button>
           </div>
         </div>
@@ -414,7 +463,14 @@ export default function NewOrderPage() {
                 <div className="mt-2 space-y-1">
                   {currentOrder.items.map(item => (
                     <p key={item._id} className="flex justify-between gap-2 text-xs">
-                      <span>{item.name} × {item.quantity}</span>
+                      <span className="flex items-center gap-1">
+                        {item.name} × {item.quantity}
+                        {item.kotSent
+                          ? <span className="rounded bg-green-100 px-1 text-green-700">KOT</span>
+                          : item.kotSentQty > 0
+                          ? <span className="rounded bg-amber-100 px-1 text-amber-700">+{item.quantity - item.kotSentQty} new</span>
+                          : <span className="rounded bg-slate-100 px-1 text-slate-500">unsent</span>}
+                      </span>
                       <span>{money(item.totalPaise)}</span>
                     </p>
                   ))}
@@ -495,10 +551,10 @@ export default function NewOrderPage() {
               <button
                 type="button"
                 disabled={busy || !currentOrder || cart.length > 0}
-                onClick={() => void savePrintBill()}
+                onClick={() => openBillModal()}
                 className="min-h-11 rounded-lg bg-brand-ink px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2 xl:col-span-1 2xl:col-span-2"
               >
-                {busy ? 'Generating…' : 'Save & print bill'}
+                {busy ? 'Generating…' : 'Generate bill'}
               </button>
             </div>
           </aside>
