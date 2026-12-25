@@ -67,6 +67,7 @@ export default function NewOrderPage() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [pendingBill, setPendingBill] = useState<BillData | null>(null);
   const { printBill, printKot, portal } = useThermalPrint();
 
   useEffect(() => {
@@ -215,8 +216,8 @@ export default function NewOrderPage() {
         orderId: currentOrder._id,
         idempotencyKey: `bill-${currentOrder._id}`,
       });
-      setMessage(`${billRaw.invoiceNumber} generated.`);
-      void printBill(billRaw, false);
+      setMessage(`${billRaw.invoiceNumber} generated. Select payment mode to print.`);
+      setPendingBill(billRaw);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Unable to generate bill');
     } finally {
@@ -224,11 +225,51 @@ export default function NewOrderPage() {
     }
   }
 
+  function confirmPaymentAndPrint(method: string) {
+    if (!pendingBill) return;
+    void printBill(pendingBill, false, method);
+    setPendingBill(null);
+    setMessage('');
+  }
+
   if (loading) return <p className="py-8 text-center text-sm text-brand-muted">Loading menu…</p>;
 
   return (
     <>
       {portal}
+
+      {/* Payment mode modal — shown after bill is generated */}
+      {pendingBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-brand-ink">Select Payment Mode</h3>
+            <p className="mt-1 text-sm text-brand-muted">
+              {pendingBill.invoiceNumber} · Grand Total:{' '}
+              <strong>₹{(pendingBill.grandTotalPaise / 100).toFixed(2)}</strong>
+            </p>
+            <div className="mt-5 grid grid-cols-3 gap-3">
+              {(['CASH', 'UPI', 'CARD'] as const).map(m => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => confirmPaymentAndPrint(m)}
+                  className="min-h-14 rounded-xl border-2 border-brand-gold bg-brand-cream text-sm font-bold text-brand-ink hover:bg-brand-gold hover:text-white transition"
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => { void printBill(pendingBill, false); setPendingBill(null); setMessage(''); }}
+              className="mt-4 w-full rounded-xl border border-slate-200 py-2.5 text-sm text-brand-muted hover:bg-slate-50"
+            >
+              Skip — print without payment mode
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="space-y-5">
         <div>
           <h2 className="text-xl font-bold text-brand-ink">

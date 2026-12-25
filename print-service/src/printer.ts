@@ -33,7 +33,7 @@ function txt(s: string): Buffer {
 // Lines the receiptFormatter explicitly centers by padding with spaces.
 // We detect them by exact match rather than fragile heuristics.
 const BOLD_CENTER_LINES = new Set([
-  'ARIHANTA HOTEL',
+  'ARIHANT RESTO',
   'KITCHEN ORDER TICKET',
   'TAX INVOICE',
   '*** KITCHEN COPY ***',
@@ -47,6 +47,7 @@ const BOLD_CENTER_LINES = new Set([
 // Lines that should be centered but not bold
 const CENTER_LINES = new Set([
   'THANK YOU FOR VISITING!',
+  'Visit us again.',
 ]);
 
 function buildEscpos(content: string): Buffer {

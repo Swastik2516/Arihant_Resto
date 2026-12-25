@@ -26,6 +26,7 @@ export default function BillingPage() {
   const [confirmReference, setConfirmReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [pendingBill, setPendingBill] = useState<BillData | null>(null);
   const { printBill, portal } = useThermalPrint();
 
   async function loadBills() {
@@ -116,15 +117,19 @@ export default function BillingPage() {
     setBusy(true);
     setMessage('');
     try {
-      // Increment reprint counter on backend, then print the latest bill data
       const updated = await apiPost<BillData>(`/api/bills/${bill._id}/reprint`, {});
-      setMessage(`Reprinting ${bill.invoiceNumber}…`);
-      printBill(updated, true);
+      setPendingBill(updated);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Reprint failed');
     } finally {
       setBusy(false);
     }
+  }
+
+  function confirmPaymentAndPrint(method: string) {
+    if (!pendingBill) return;
+    void printBill(pendingBill, true, method);
+    setPendingBill(null);
   }
 
   const payableBills = bills.filter(b => b.status === 'FINAL' && b.balancePaise > 0);
@@ -133,6 +138,39 @@ export default function BillingPage() {
   return (
     <>
       {portal}
+
+      {/* Payment mode modal — shown before reprinting */}
+      {pendingBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-brand-ink">Payment Mode on Receipt</h3>
+            <p className="mt-1 text-sm text-brand-muted">
+              {pendingBill.invoiceNumber} · Grand Total:{' '}
+              <strong>₹{(pendingBill.grandTotalPaise / 100).toFixed(2)}</strong>
+            </p>
+            <div className="mt-5 grid grid-cols-3 gap-3">
+              {(['CASH', 'UPI', 'CARD'] as const).map(m => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => confirmPaymentAndPrint(m)}
+                  className="min-h-14 rounded-xl border-2 border-brand-gold bg-brand-cream text-sm font-bold text-brand-ink hover:bg-brand-gold hover:text-white transition"
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => { void printBill(pendingBill, true); setPendingBill(null); }}
+              className="mt-4 w-full rounded-xl border border-slate-200 py-2.5 text-sm text-brand-muted hover:bg-slate-50"
+            >
+              Skip — print as stored
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="space-y-5">
         <div>
           <h2 className="text-xl font-bold text-brand-ink">Billing</h2>

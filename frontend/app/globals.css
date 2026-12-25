@@ -118,21 +118,17 @@
 }
 
 /* ── Shared receipt shell ─────────────────────────────────────────────────── */
-/*
- * 80 mm roll — driver reserves ~4 mm each side → 72 mm printable.
- * No bottom padding; cutter feed is the dynamic @page height in useThermalPrint.
- */
 #thermal-print-root .bill-receipt,
 #thermal-print-root .kot-receipt {
   box-sizing: border-box;
   width: 72mm;
   margin: 0 auto;
-  padding: 2mm 0 0;
+  padding: 2mm 1mm 0;
   font-family: Arial, Helvetica, sans-serif;
-  font-size: 12px;
+  font-size: 11.5px;
   color: #000;
   background: #fff;
-  line-height: 1.4;
+  line-height: 1.38;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
@@ -141,13 +137,13 @@
 #thermal-print-root .rct-dash {
   border: none;
   border-top: 1px dashed #000;
-  margin: 1.5mm 0;
+  margin: 1.2mm 0;
   width: 100%;
 }
 
 /* ── Restaurant name ──────────────────────────────────────────────────────── */
 #thermal-print-root .rct-name {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: bold;
   text-align: center;
   margin: 0 0 0.5mm;
@@ -159,12 +155,12 @@
   font-size: 11px;
   font-weight: bold;
   text-align: center;
-  margin: 0 0 0.5mm;
+  margin: 0 0 0.3mm;
 }
 
 /* KOT subtitle */
 #thermal-print-root .rct-kot-sub {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: bold;
   text-align: center;
   margin: 0 0 0.5mm;
@@ -173,27 +169,27 @@
 
 /* Address / phone / GSTIN lines */
 #thermal-print-root .rct-addr {
-  font-size: 11px;
+  font-size: 10.5px;
   text-align: center;
   margin: 0;
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
-/* ── Bill title ───────────────────────────────────────────────────────────── */
+/* ── Bill title (TAX INVOICE) ─────────────────────────────────────────────── */
 #thermal-print-root .rct-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: bold;
   text-align: center;
-  margin: 1mm 0 0.5mm;
-  letter-spacing: 0.5px;
+  margin: 0.8mm 0 0.4mm;
+  letter-spacing: 1px;
 }
 
 /* Duplicate copy banner */
 #thermal-print-root .rct-dup {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: bold;
   text-align: center;
-  margin: 0.5mm 0;
+  margin: 0.4mm 0;
   letter-spacing: 0.5px;
 }
 
@@ -201,48 +197,49 @@
 #thermal-print-root .rct-meta {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 11px;
 }
 #thermal-print-root .rct-meta td {
-  padding: 0.4px 0;
+  padding: 0.3px 0;
   vertical-align: top;
 }
 #thermal-print-root .rct-meta-key {
-  width: 30%;
+  width: 32%;
   white-space: nowrap;
+  font-weight: bold;
 }
 #thermal-print-root .rct-meta-sep {
-  width: 6%;
+  width: 5%;
   text-align: center;
 }
 #thermal-print-root .rct-meta-val {
-  width: 64%;
+  width: 63%;
   overflow-wrap: break-word;
   word-break: break-word;
 }
 
 /* ── Items table ──────────────────────────────────────────────────────────── */
 /*
- * Column widths (72 mm printable):
- *   Item  44% (~32 mm) — wraps naturally, never truncates
- *   Qty   12% (~9 mm)  — right-aligned, fits 999
- *   Rate  20% (~14 mm) — right-aligned, fits ₹9999.00
- *   Amt   24% (~17 mm) — right-aligned, fits ₹99999.00
+ * Column widths (70mm usable after 1mm side padding each):
+ *   Item  42% (~29mm) — wraps, never truncates
+ *   Qty   10% (~7mm)  — right-aligned
+ *   Rate  22% (~15mm) — right-aligned, fits Rs.9999.00
+ *   Amt   26% (~18mm) — right-aligned, fits Rs.99999.00
  */
 #thermal-print-root .rct-items {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 #thermal-print-root .rct-items th,
 #thermal-print-root .rct-items td {
-  padding: 1px 1px;
+  padding: 0.8px 1px;
   vertical-align: top;
 }
 #thermal-print-root .rct-items thead th {
   font-weight: bold;
-  font-size: 11px;
+  font-size: 10.5px;
   border-bottom: 1px dashed #000;
   padding-bottom: 1.5px;
 }
@@ -251,30 +248,29 @@
   break-inside: avoid;
 }
 #thermal-print-root .rct-col-item {
-  width: 44%;
+  width: 42%;
   text-align: left;
   overflow-wrap: break-word;
   word-break: break-word;
 }
-#thermal-print-root .rct-col-qty  { width: 12%; text-align: right; white-space: nowrap; }
-#thermal-print-root .rct-col-rate { width: 20%; text-align: right; white-space: nowrap; }
-#thermal-print-root .rct-col-amt  { width: 24%; text-align: right; white-space: nowrap; }
+#thermal-print-root .rct-col-qty  { width: 10%; text-align: right; white-space: nowrap; }
+#thermal-print-root .rct-col-rate { width: 22%; text-align: right; white-space: nowrap; }
+#thermal-print-root .rct-col-amt  { width: 26%; text-align: right; white-space: nowrap; }
 
 /* ── Summary table ────────────────────────────────────────────────────────── */
 #thermal-print-root .rct-summary {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 #thermal-print-root .rct-summary td {
-  padding: 0.8px 0;
+  padding: 0.6px 0;
   vertical-align: top;
 }
 #thermal-print-root .rct-sum-key { width: 56%; text-align: left; }
 #thermal-print-root .rct-sum-val { width: 44%; text-align: right; white-space: nowrap; }
-#thermal-print-root .rct-sum-status { font-weight: bold; }
-#thermal-print-root .rct-sum-due    { font-weight: bold; }
+#thermal-print-root .rct-sum-bold { font-weight: bold; }
 
 /* ── Grand total row ──────────────────────────────────────────────────────── */
 #thermal-print-root .rct-total-row {
@@ -282,15 +278,15 @@
   justify-content: space-between;
   align-items: baseline;
   width: 100%;
-  margin: 1.5mm 0;
+  margin: 1.2mm 0;
   font-variant-numeric: tabular-nums;
 }
 #thermal-print-root .rct-total-label {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: bold;
 }
 #thermal-print-root .rct-total-amt {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: bold;
   white-space: nowrap;
 }
@@ -300,16 +296,13 @@
   font-size: 11px;
   text-align: center;
   margin: 0;
-  line-height: 1.55;
+  line-height: 1.5;
 }
 #thermal-print-root .rct-footer-main {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: bold;
-  margin-top: 1mm;
-}
-#thermal-print-root .rct-footer-phone {
-  font-size: 11px;
-  margin-bottom: 1mm;
+  margin-top: 1.5mm;
+  letter-spacing: 0.5px;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════

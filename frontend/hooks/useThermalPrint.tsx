@@ -10,7 +10,7 @@ type PrintJob =
   | { type: 'kot';  kot: KotData;  isAdditional: boolean };
 
 const CSS_PX_PER_MM  = 96 / 25.4;
-const CUTTER_FEED_MM = 4;
+const CUTTER_FEED_MM = 2;          // minimal feed before cut
 let globalJobSeq = 0;
 
 function injectPageRule(heightMm: number): void {
@@ -50,8 +50,7 @@ export function useThermalPrint() {
     setPortalMounted(true);
   }, [job]);
 
-  // Wait for fonts + two rAFs so the browser has fully laid out the receipt,
-  // then measure → inject @page size → window.print()
+  // Wait for fonts + two rAFs → measure scrollHeight → inject @page → window.print()
   useEffect(() => {
     if (!portalMounted || !job || printingRef.current) return;
 
@@ -93,8 +92,20 @@ export function useThermalPrint() {
     };
   }, [portalMounted, job]);
 
-  const printBill = useCallback((bill: BillData, isDuplicate = false) => {
-    setJob({ type: 'bill', bill, isDuplicate });
+  /**
+   * Print a bill. Pass `paymentMethod` to override the stored value on the
+   * bill object — useful when printing immediately after payment selection
+   * before the backend has been called.
+   */
+  const printBill = useCallback((
+    bill: BillData,
+    isDuplicate = false,
+    paymentMethod?: string,
+  ) => {
+    const billToPrint = paymentMethod
+      ? { ...bill, paymentMethod, paymentStatus: 'PAID' }
+      : bill;
+    setJob({ type: 'bill', bill: billToPrint, isDuplicate });
   }, []);
 
   const printKot = useCallback((kot: KotData, isAdditional = false) => {

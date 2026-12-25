@@ -68,7 +68,7 @@ export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false): stri
     : kot.orderType === 'PARTY' ? 'Party' : 'Parcel';
 
   const lines: string[] = [
-    center('ARIHANTA HOTEL'),
+    center('ARIHANT RESTO'),
     center('KITCHEN ORDER TICKET'),
     line('-'),
     cols('KOT Number:', kot.kotNumber),
@@ -103,7 +103,6 @@ export function formatKotReceipt(kot: IKitchenOrder, isAdditional = false): stri
   lines.push(line('-'));
   lines.push(center('*** KITCHEN COPY ***'));
   lines.push('');
-  lines.push('');
 
   return lines.join('\n');
 }
@@ -120,7 +119,7 @@ export function formatBillReceipt(
     : orderTypeLabel(bill.orderType);
 
   const lines: string[] = [
-    center(settings.restaurantName || 'ARIHANTA HOTEL'),
+    center(settings.restaurantName || 'ARIHANT RESTO'),
     center(settings.tagline || 'PURE VEG FAMILY RESTAURANT'),
   ];
 
@@ -131,7 +130,9 @@ export function formatBillReceipt(
   }
 
   lines.push(line('-'));
+  lines.push(center('TAX INVOICE'));
   if (isDuplicate) lines.push(center('** DUPLICATE COPY **'));
+  lines.push(line('-'));
   lines.push(cols('Bill No:', bill.invoiceNumber));
   lines.push(cols('Date:', datePart ?? now));
   lines.push(cols('Time:', timePart ?? ''));
@@ -175,15 +176,14 @@ export function formatBillReceipt(
   lines.push(line('-'));
 
   const showMethod = bill.paymentMethod && bill.paymentMethod.toUpperCase() !== 'PENDING';
-  if (showMethod) lines.push(cols('Payment Method:', bill.paymentMethod));
+  if (showMethod) lines.push(cols('Payment Mode:', bill.paymentMethod));
   if (bill.paidPaise > 0) lines.push(cols('Paid Amount:', money(bill.paidPaise)));
   if (bill.balancePaise > 0) lines.push(cols('Balance Due:', money(bill.balancePaise)));
-  lines.push(cols('Payment Status:', bill.paymentStatus));
+  lines.push(cols('Status:', bill.paymentStatus));
 
   lines.push(line('-'));
   lines.push(center(settings.invoiceFooter || 'THANK YOU FOR VISITING!'));
-  lines.push(center(`Visit Again | Ph: ${settings.phone1 || '9986593284'}`) );
-  lines.push('');
+  lines.push(center('Visit us again.'));
   lines.push('');
 
   return lines.join('\n');
